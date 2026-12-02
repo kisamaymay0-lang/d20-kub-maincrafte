@@ -73,6 +73,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * В слоте "таймера" (слот №10) может лежать:
  *  - пластинка — тогда блок работает как проигрыватель (см. ниже);
+ *  - записанная кассета — проигрыватель играет её песни по порядку, по кругу.
+ *    Номер песни хранится в самой кассете, поэтому вынутая и вставленная обратно
+ *    кассета продолжает с той же песни, а не начинает список заново;
  *  - обычный предмет — тогда его количество задаёт задержку между нотами.
  */
 public class CopperBlockListener implements Listener {
@@ -106,6 +109,9 @@ public class CopperBlockListener implements Listener {
     private final Map<String, DiscSession> discSessions =
             new HashMap<>();
 
+    /** Каталог записанных кассет: data/kassety.yml (может быть не передан в тестах). */
+    private final CassetteCatalog cassetteCatalog;
+
     private final Set<Integer> blockedSlots =
             new HashSet<>();
 
@@ -136,7 +142,12 @@ public class CopperBlockListener implements Listener {
     private BukkitTask powerTask;
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer) {
+        this(plugin, writer, null);
+    }
+
+    public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer, CassetteCatalog cassetteCatalog) {
         this.plugin = plugin;
+        this.cassetteCatalog = cassetteCatalog;
 
         this.copperBlockKey =
                 new NamespacedKey(plugin, "copper_block");
@@ -748,10 +759,15 @@ public class CopperBlockListener implements Listener {
 
         ItemStack timerItem = getSlot(items, TIMER_SLOT);
 
-        // В слоте таймера пластинка — режим проигрывателя.
-        if (DiscTracks.songKey(timerItem) != null) {
+        // В слоте таймера пластинка или записанная кассета — режим проигрывателя.
+        if (playableKey(timerItem) != null) {
             startOrResumeDisc(block, key, timerItem);
 
+            return;
+        }
+
+        // Чистая кассета: играть нечего, нотная последовательность тоже не запускается.
+        if (Cassette.is(timerItem)) {
             return;
         }
 
@@ -873,7 +889,61 @@ public class CopperBlockListener implements Listener {
         }.runTaskTimer(plugin, 0L, finalDelay);
     }
 
-    // ===== ПЛАСТИНКИ =====
+    // ===== ПЛАСТИНКИ И КАССЕТЫ =====
+
+    /**
+     * Что должно звучать из слота таймера: пластинка или кассета. Возвращается строка,
+     * а не ключ песни: у кассеты важно ещё и то, какая песня по счёту играет, иначе
+     * смена песни внутри кассеты выглядела бы как «та же самая песня».
+     */
+    static String playableKey(ItemStack item) {
+        if (Cassette.isRecorded(item)) {
+            List<Material> tracks = Cassette.tracks(item);
+            if (tracks.isEmpty()) {
+                return null;
+            }
+            return "kasseta:" + Cassette.encodeTracks(tracks) + ":" + Cassette.index(item);
+        }
+        NamespacedKey song = DiscTracks.songKey(item);
+        return song == null ? null : "disc:" + song;
+    }
+
+    /** Песня, которая играет сейчас: у кассеты — её текущая песня. */
+    static DiscTracks.Track trackOf(ItemStack item) {
+        if (Cassette.isRecorded(item)) {
+            return DiscTracks.trackOf(Cassette.currentDisc(item));
+        }
+        return DiscTracks.resolve(item);
+    }
+
+    /** Отметить в каталоге, что кассета стоит (или больше не стоит) в этом блоке. */
+    private void markCassetteBlock(DiscSession session, boolean present) {
+        if (cassetteCatalog == null || session == null || session.cassetteId == null) {
+            return;
+        }
+        cassetteCatalog.setBlock(session.cassetteId, session.key, present);
+    }
+
+    /**
+     * Записать кассету обратно в слот таймера: в открытое меню — напрямую, в закрытое —
+     * в снимок и в blocks.yml. Номер песни живёт в самом предмете, поэтому без этой
+     * записи блок после перезапуска начал бы кассету с первой песни.
+     */
+    private void storeTimerItem(String key, ItemStack item) {
+        Inventory live = openInventories.get(key);
+        if (live != null) {
+            live.setItem(TIMER_SLOT, item);
+            saveInventory(live);
+            return;
+        }
+        ItemStack[] stored = sessionInventories.get(key);
+        if (stored == null || TIMER_SLOT >= stored.length) {
+            return;
+        }
+        stored[TIMER_SLOT] = item;
+        blockData.set("blocks." + key, stored);
+        saveBlockData();
+    }
 
     private void startOrResumeDisc(
             Block block,
@@ -883,14 +953,15 @@ public class CopperBlockListener implements Listener {
         if (!hasPower(block)) {
             return;
         }
-        DiscTracks.Track track = DiscTracks.resolve(disc);
-        if (track == null) {
+        String fingerprint = playableKey(disc);
+        DiscTracks.Track track = trackOf(disc);
+        if (fingerprint == null || track == null) {
             return;
         }
         DiscSession session = discSessions.get(key);
 
         if (session != null) {
-            if (session.track.equals(track)) {
+            if (session.fingerprint.equals(fingerprint)) {
                 // Та же пластинка — возобновляем после паузы.
                 // Точный "перемотать на то же место" API Bukkit не умеет,
                 // поэтому запускаем трек с начала и сбрасываем счётчик,
@@ -908,10 +979,12 @@ public class CopperBlockListener implements Listener {
             stopDiscSession(session);
         }
 
-        DiscSession fresh = new DiscSession(block.getLocation().clone(), key, track);
+        DiscSession fresh = new DiscSession(
+                block.getLocation().clone(), key, fingerprint, track, Cassette.id(disc));
 
         fresh.playing = true;
         discSessions.put(key, fresh);
+        markCassetteBlock(fresh, true);
         playDiscSound(fresh);
 
         fresh.task = new BukkitRunnable() {
@@ -952,9 +1025,10 @@ public class CopperBlockListener implements Listener {
 
         ItemStack timerItem = contentSlot(session.key, TIMER_SLOT);
 
-        NamespacedKey currentSong = DiscTracks.songKey(timerItem);
-        if (!session.track.key().equals(currentSong)) {
-            // Учитываем замену песни даже у предмета с тем же Material.
+        String currentSong = playableKey(timerItem);
+        if (!session.fingerprint.equals(currentSong)) {
+            // Учитываем замену песни даже у предмета с тем же Material и смену
+            // песни у кассеты: сравниваем не только саму песню, но и номер.
             stopDiscSession(session);
             if (currentSong != null && hasPower(block)) {
                 startOrResumeDisc(block, session.key, timerItem);
@@ -994,8 +1068,26 @@ public class CopperBlockListener implements Listener {
         }
 
         if (session.elapsedTicks >= session.track.durationTicks()) {
-            // Пластинка доиграла, а сигнал всё ещё есть —
-            // начинаем с начала.
+            // Песня доиграла, а сигнал всё ещё есть — играем дальше.
+            if (Cassette.isRecorded(timerItem)) {
+                // Кассета: следующая песня по кругу. Номер пишется в сам предмет,
+                // поэтому описание в меню меняется, а вынутая кассета помнит место.
+                ItemStack advanced = Cassette.advance(timerItem);
+                DiscTracks.Track next = trackOf(advanced);
+                if (next == null) {
+                    stopDiscSession(session);
+                    return;
+                }
+                session.track = next;
+                session.fingerprint = playableKey(advanced);
+                session.cassetteId = Cassette.id(advanced);
+                storeTimerItem(session.key, advanced);
+                if (cassetteCatalog != null) {
+                    cassetteCatalog.setPlaying(session.cassetteId,
+                            Cassette.tracks(advanced), Cassette.index(advanced));
+                }
+            }
+            // Пластинка доиграла — начинаем её же с начала.
             session.elapsedTicks = 0;
             playDiscSound(session);
         }
@@ -1010,17 +1102,17 @@ public class CopperBlockListener implements Listener {
 
         DiscSession session = discSessions.get(key);
 
-        NamespacedKey songKey = DiscTracks.songKey(timerItem);
+        String songKey = playableKey(timerItem);
         if (songKey == null) {
 
             if (session != null) {
-                // Пластинку убрали — песня заканчивается.
+                // Предмет убрали — песня заканчивается.
                 stopDiscSession(session);
             }
             return;
         }
 
-        if (session != null && !session.track.key().equals(songKey)) {
+        if (session != null && !session.fingerprint.equals(songKey)) {
             stopDiscSession(session);
             session = null;
         }
@@ -1046,6 +1138,7 @@ public class CopperBlockListener implements Listener {
             session.playing = false;
         }
 
+        markCassetteBlock(session, false);
         discSessions.remove(session.key);
     }
 
@@ -1934,7 +2027,12 @@ public class CopperBlockListener implements Listener {
 
         final Location loc;
         final String key;
-        final DiscTracks.Track track;
+        /** Какая песня играет: у кассеты ещё и номер, чтобы смена песни была видна. */
+        String fingerprint;
+        /** Песня сейчас; у кассеты меняется по ходу проигрывания. */
+        DiscTracks.Track track;
+        /** Номер записи кассеты — по нему блок отмечается в data/kassety.yml. */
+        String cassetteId;
 
         boolean playing;
         long elapsedTicks;
@@ -1944,11 +2042,15 @@ public class CopperBlockListener implements Listener {
         DiscSession(
                 Location loc,
                 String key,
-                DiscTracks.Track track
+                String fingerprint,
+                DiscTracks.Track track,
+                String cassetteId
         ) {
             this.loc = loc;
             this.key = key;
+            this.fingerprint = fingerprint;
             this.track = track;
+            this.cassetteId = cassetteId;
         }
     }
 

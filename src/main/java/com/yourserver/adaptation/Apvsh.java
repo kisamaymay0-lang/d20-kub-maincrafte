@@ -65,10 +65,10 @@ import java.util.Set;
  *   <li>2-й ряд:
  *       <ul>
  *         <li>1-й, 7-й, 9-й слоты (абсолютные 9, 15, 17) заблокированы серой панелью;</li>
- *         <li>слоты 2..6 (абсолютные 10..14) — 5 слотов для наполнения (пока что
- *             только порох до 64 шт.);</li>
- *         <li>8-й слот (абсолютный 16) — предмет для наполнения (только бумага
- *             в количестве 1 шт., либо готовая сигарета после сборки).</li>
+ *         <li>слоты 2..6 (абсолютные 10..14) — 5 слотов для наполнения (порох, сахар,
+ *             кристалл призмарина; для кассеты — пластинки, по одной песне на слот);</li>
+ *         <li>8-й слот (абсолютный 16) — предмет для наполнения (бумага в количестве
+ *             1 шт., кассета, либо готовая сигарета после сборки).</li>
  *       </ul>
  *   </li>
  * </ul>
@@ -93,10 +93,22 @@ public final class Apvsh implements Listener {
     /** 5 слотов для наполнения во втором ряду (индексы 10..14). */
     public static final Set<Integer> FILLING_SLOTS = Set.of(10, 11, 12, 13, 14);
 
-    /** Разрешённые материалы для наполнения: порох, сахар и кристалл призмарина. */
+    /** Те же слоты по порядку слева направо: от него зависит порядок песен на кассете. */
+    public static final List<Integer> FILLING_ORDER = List.of(10, 11, 12, 13, 14);
+
+    /** Разрешённые материалы для наполнения: порох, сахар, кристалл призмарина и пластинка. */
     public static boolean isAllowedFilling(ItemStack item) {
         if (item == null) return false;
+        // Пластинка в слоте наполнения — будущая песня кассеты из слота бумаги.
+        if (DiscTracks.songKey(item) != null) return true;
         return isAllowedFilling(item.getType());
+    }
+
+    /** Что можно положить в слот бумаги: обычная бумага или кассета. */
+    public static boolean isPaperSlotItem(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR) return false;
+        if (Cassette.is(item)) return true;
+        return item.getType() == Material.PAPER && !Cigarette.isCigarette(item);
     }
 
     public static boolean isAllowedFilling(Material material) {
@@ -117,13 +129,24 @@ public final class Apvsh implements Listener {
     private final BatchedYamlFile storage;
 
     private final Map<String, Inventory> openInventories = new HashMap<>();
+
+    /** Кто последним открывал АПВШ: этим именем подписывается запись кассеты. */
+    private final Map<String, String> lastToucher = new HashMap<>();
+
+    /** Каталог записанных кассет: data/kassety.yml. */
+    private final CassetteCatalog cassetteCatalog;
     private final Map<String, Location> trackedBlocks = new HashMap<>();
     private final PowerEdgeTracker powerEdges = new PowerEdgeTracker();
     private BukkitTask powerTask;
     private boolean shuttingDown;
 
     public Apvsh(JavaPlugin plugin, AsyncTextWriter dataWriter) {
+        this(plugin, dataWriter, null);
+    }
+
+    public Apvsh(JavaPlugin plugin, AsyncTextWriter dataWriter, CassetteCatalog cassetteCatalog) {
         this.plugin = plugin;
+        this.cassetteCatalog = cassetteCatalog;
         this.apvshBlockKey = new NamespacedKey(plugin, "apvsh_block");
         this.configFile = Layout.data(plugin, "apvsh.yml").toFile();
 
@@ -322,6 +345,45 @@ public final class Apvsh implements Listener {
     }
 
     /**
+     * Запись кассеты: кассета лежит в слоте бумаги, пластинки — в слотах наполнения
+     * (одна пластинка — одна песня, порядок слева направо). Пластинки остаются на
+     * месте: забрать их можно в любой момент. Записанную кассету перезаписать нельзя.
+     */
+    private boolean recordCassette(ItemStack cassetteItem, Inventory inv, Block block, String key) {
+        if (Cassette.isRecorded(cassetteItem)) {
+            return false;
+        }
+
+        List<Material> discs = new ArrayList<>();
+        for (int slot : FILLING_ORDER) {
+            ItemStack filling = inv.getItem(slot);
+            if (filling == null || filling.getType() == Material.AIR) continue;
+            if (DiscTracks.songKey(filling) == null) continue;
+            discs.add(filling.getType());
+            if (discs.size() >= Cassette.MAX_TRACKS) break;
+        }
+        if (discs.isEmpty()) {
+            return false;
+        }
+
+        ItemStack recorded = Cassette.record(cassetteItem, discs);
+        if (!Cassette.isRecorded(recorded)) {
+            return false;
+        }
+        inv.setItem(PAPER_SLOT, recorded);
+
+        Location soundLoc = block.getLocation().add(0.5, 0.5, 0.5);
+        block.getWorld().playSound(soundLoc, Sound.BLOCK_ANVIL_USE, SoundCategory.BLOCKS, 1.0F, 1.0F);
+
+        saveInventory(key, inv);
+        if (cassetteCatalog != null) {
+            cassetteCatalog.recorded(Cassette.id(recorded), lastToucher.getOrDefault(key, ""),
+                    Cassette.tracks(recorded));
+        }
+        return true;
+    }
+
+    /**
      * Сборка сигареты: при наличии бумаги в 8 слоте (PAPER_SLOT) и пороха в
      * слотах наполнения (10..14) бумага и порох расходуются, проигрывается
      * звук наковальни, и на месте бумаги появляется готовая сигарета.
@@ -330,6 +392,12 @@ public final class Apvsh implements Listener {
         Inventory inv = getOrCreateInventory(block, key);
 
         ItemStack paperItem = inv.getItem(PAPER_SLOT);
+
+        // Кассета в слоте бумаги: сигнал не крутит сигарету, а записывает пластинки.
+        if (Cassette.is(paperItem)) {
+            return recordCassette(paperItem, inv, block, key);
+        }
+
         if (paperItem == null || paperItem.getType() != Material.PAPER || Cigarette.isCigarette(paperItem)) {
             return false;
         }
@@ -605,6 +673,7 @@ public final class Apvsh implements Listener {
         }
 
         Inventory top = event.getView().getTopInventory();
+        lastToucher.put(holder.getBlockKey(), event.getWhoClicked().getName());
 
         if (rawSlot < INVENTORY_SIZE) {
             // Клик в верхнем инвентаре (меню АПВШ)
@@ -640,7 +709,7 @@ public final class Apvsh implements Listener {
                 if (event.getClick() == ClickType.NUMBER_KEY) {
                     ItemStack hotbar = event.getWhoClicked().getInventory().getItem(event.getHotbarButton());
                     if (hotbar != null && hotbar.getType() != Material.AIR) {
-                        if (hotbar.getType() != Material.PAPER || Cigarette.isCigarette(hotbar) || hotbar.getAmount() > 1) {
+                        if (!isPaperSlotItem(hotbar) || hotbar.getAmount() > 1) {
                             event.setCancelled(true);
                             return;
                         }
@@ -648,7 +717,7 @@ public final class Apvsh implements Listener {
                 } else if (event.getClick() == ClickType.SWAP_OFFHAND) {
                     ItemStack offhand = event.getWhoClicked().getInventory().getItemInOffHand();
                     if (offhand != null && offhand.getType() != Material.AIR) {
-                        if (offhand.getType() != Material.PAPER || Cigarette.isCigarette(offhand) || offhand.getAmount() > 1) {
+                        if (!isPaperSlotItem(offhand) || offhand.getAmount() > 1) {
                             event.setCancelled(true);
                             return;
                         }
@@ -656,7 +725,7 @@ public final class Apvsh implements Listener {
                 } else {
                     ItemStack cursor = event.getCursor();
                     if (cursor != null && cursor.getType() != Material.AIR) {
-                        if (cursor.getType() != Material.PAPER || Cigarette.isCigarette(cursor)) {
+                        if (!isPaperSlotItem(cursor)) {
                             event.setCancelled(true);
                             return;
                         }
@@ -687,7 +756,28 @@ public final class Apvsh implements Listener {
                 }
                 event.setCancelled(true);
 
-                if (isAllowedFilling(clicked)) {
+                if (DiscTracks.songKey(clicked) != null) {
+                    // Пластинки раскладываем по одной в свободные слоты: одна пластинка —
+                    // одна песня кассеты. Стопкой они записались бы как одна песня.
+                    int toAdd = clicked.getAmount();
+                    for (int s : FILLING_ORDER) {
+                        if (toAdd <= 0) break;
+                        ItemStack existing = top.getItem(s);
+                        if (existing != null && existing.getType() != Material.AIR) continue;
+                        ItemStack single = clicked.clone();
+                        single.setAmount(1);
+                        top.setItem(s, single);
+                        toAdd--;
+                    }
+                    if (toAdd <= 0) {
+                        event.getClickedInventory().setItem(event.getSlot(), null);
+                    } else {
+                        clicked.setAmount(toAdd);
+                        event.getClickedInventory().setItem(event.getSlot(), clicked);
+                    }
+                    saveInventory(holder.getBlockKey(), top);
+                    return;
+                } else if (isAllowedFilling(clicked)) {
                     Material fillingType = clicked.getType();
                     int toAdd = clicked.getAmount();
                     // 1 проход: складываем в уже существующие неполные стопки того же материала
@@ -726,7 +816,7 @@ public final class Apvsh implements Listener {
                     }
                     saveInventory(holder.getBlockKey(), top);
                     return;
-                } else if (clicked.getType() == Material.PAPER && !Cigarette.isCigarette(clicked)) {
+                } else if (isPaperSlotItem(clicked)) {
                     ItemStack current = top.getItem(PAPER_SLOT);
                     if (current == null || current.getType() == Material.AIR) {
                         ItemStack singlePaper = clicked.clone();
@@ -774,7 +864,7 @@ public final class Apvsh implements Listener {
                 }
                 if (rawSlot == PAPER_SLOT) {
                     ItemStack dragged = event.getOldCursor();
-                    if (dragged == null || dragged.getType() != Material.PAPER || Cigarette.isCigarette(dragged)) {
+                    if (!isPaperSlotItem(dragged)) {
                         event.setCancelled(true);
                         return;
                     }
@@ -794,6 +884,7 @@ public final class Apvsh implements Listener {
         if (!(event.getInventory().getHolder() instanceof ApvshHolder holder)) {
             return;
         }
+        lastToucher.put(holder.getBlockKey(), event.getPlayer().getName());
         saveInventory(holder.getBlockKey(), event.getInventory());
     }
 

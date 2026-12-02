@@ -81,6 +81,8 @@ public class AdaptationPlugin extends JavaPlugin implements Listener {
     private Cigarette cigarette;
     /** Политые кораллы: список живёт в файле, поэтому нужен доступ на выключении. */
     private CoralCare coralCare;
+    /** Каталог записанных кассет: data/kassety.yml. */
+    private CassetteCatalog cassetteCatalog;
     private SpecialCatch specialCatch;
     private ConstellationManager constellationManager;
     private ProfileManager profileManager;
@@ -135,8 +137,10 @@ public void onEnable() {
             this
     );
 
+    cassetteCatalog = new CassetteCatalog(this, dataWriter);
+
     copperBlockListener =
-            new CopperBlockListener(this, dataWriter);
+            new CopperBlockListener(this, dataWriter, cassetteCatalog);
 
     getServer().getPluginManager().registerEvents(
             copperBlockListener,
@@ -184,11 +188,12 @@ public void onEnable() {
     getServer().getPluginManager().registerEvents(catBattleManager, this);
 
     // АПВШ — аппарат для создания и наполнения сигарет и другого.
-    apvsh = new Apvsh(this, dataWriter);
+    apvsh = new Apvsh(this, dataWriter, cassetteCatalog);
     getServer().getPluginManager().registerEvents(apvsh, this);
 
     // Кассета: бесформенный крафт, окрашивание красителем при крафте и перекраска.
     new Cassette(this).registerRecipes();
+    getServer().getPluginManager().registerEvents(new CassetteListener(cassetteCatalog), this);
 
     // Блок сладких ягод.
     sweetBerryBlock = new SweetBerryBlock(this, dataWriter);
@@ -362,6 +367,9 @@ public void onEnable() {
         }
         if (coralCare != null) {
             coralCare.flush();
+        }
+        if (cassetteCatalog != null) {
+            cassetteCatalog.flush();
         }
         if (drunk != null) {
             // Опьянение: убрать лужи из мира и сохранить шкалы на диск.

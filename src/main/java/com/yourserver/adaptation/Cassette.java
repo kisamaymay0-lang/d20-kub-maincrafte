@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Кассета: один предмет и семнадцать моделей из ресурспака — чистая и по одной на
@@ -29,12 +30,20 @@ import java.util.Map;
  * сразу получается окрашенная кассета. Готовую кассету любого цвета можно перекрасить:
  * она плюс краситель в сетке — и новый цвет с новым названием.
  *
- * <h2>Название</h2>
- * Всегда белое и без курсива, как у обычных предметов: «Кассета», «Зелёная кассета».
- * Цвет и название целиком берутся из красителя — сама модель задаётся строкой
- * {@code f8resurs:kasseta[_цвет]}.
+ * <h2>Запись</h2>
+ * Записывают кассету в АПВШ: кассета в слот бумаги, пластинки (до пяти) — в слоты
+ * наполнения. Песни хранятся в самом предмете списком материалов пластинок, а номер
+ * звучащей песни — отдельным числом. Поэтому кассета, вынутая из блока и вставленная
+ * обратно, продолжает с той же песни. Записанную кассету перезаписать нельзя, и она
+ * получает блеск зачарования.
+ *
+ * <h2>Описание</h2>
+ * Песни идут списком: звучащая — белая подчёркнутая с «▶️» в начале, остальные серые.
  */
 final class Cassette {
+
+    /** Больше пяти песен в кассету не влезает: столько слотов наполнения в АПВШ. */
+    static final int MAX_TRACKS = 5;
 
     /**
      * Материал-основа. Внешний вид целиком задаёт модель из ресурспака, поэтому
@@ -70,14 +79,14 @@ final class Cassette {
         put(DyeColor.BLACK, "black", "Чёрная");
     }
 
-    /** Цвет кассеты хранится в самом предмете: без него не отличить модели друг от друга. */
+    /** Цвет кассеты: без него не отличить модели друг от друга. */
     private static final NamespacedKey COLOR_KEY = new NamespacedKey("f8resurs", "kasseta_color");
-
-    private final Plugin plugin;
-
-    Cassette(Plugin plugin) {
-        this.plugin = plugin;
-    }
+    /** Записанные песни: материалы пластинок через запятую, в порядке записи. */
+    private static final NamespacedKey TRACKS_KEY = new NamespacedKey("f8resurs", "kasseta_tracks");
+    /** Номер звучащей песни. Хранится в предмете — поэтому кассета помнит, где встала. */
+    private static final NamespacedKey INDEX_KEY = new NamespacedKey("f8resurs", "kasseta_index");
+    /** Номер записи: по нему кассета находится в data/kassety.yml. */
+    private static final NamespacedKey ID_KEY = new NamespacedKey("f8resurs", "kasseta_id");
 
     private static void put(DyeColor color, String slug, String adjective) {
         SLUGS.put(color, slug);
@@ -114,6 +123,102 @@ final class Cassette {
         return BASE;
     }
 
+    // ===== ПЕСНИ =====
+
+    /** Следующая песня по кругу: после последней снова первая. */
+    static int nextIndex(int index, int size) {
+        if (size <= 0) return 0;
+        int safe = index < 0 ? 0 : index % size;
+        return (safe + 1) % size;
+    }
+
+    /** Песни в строку — так они и лежат в предмете. */
+    static String encodeTracks(List<Material> tracks) {
+        if (tracks == null || tracks.isEmpty()) return "";
+        StringBuilder text = new StringBuilder();
+        for (Material material : tracks) {
+            if (material == null || material.isAir()) continue;
+            if (text.length() > 0) text.append(',');
+            text.append(material.name());
+        }
+        return text.toString();
+    }
+
+    /** Строка из предмета обратно в песни; чужие/пропавшие материалы пропускаются. */
+    static List<Material> decodeTracks(String raw) {
+        List<Material> tracks = new ArrayList<>();
+        if (raw == null || raw.isBlank()) return tracks;
+        for (String part : raw.split(",")) {
+            String name = part.trim();
+            if (name.isEmpty()) continue;
+            Material material;
+            try {
+                material = Material.valueOf(name);
+            } catch (IllegalArgumentException ex) {
+                continue;
+            }
+            if (material.isAir()) continue;
+            tracks.add(material);
+            if (tracks.size() >= MAX_TRACKS) break;
+        }
+        return tracks;
+    }
+
+    /** Песни записанной кассеты; пустой список — кассета чистая. */
+    static List<Material> tracks(ItemStack item) {
+        if (item == null) return List.of();
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return List.of();
+        String raw = meta.getPersistentDataContainer().get(TRACKS_KEY, PersistentDataType.STRING);
+        return decodeTracks(raw);
+    }
+
+    /** Записана ли кассета хоть одной песней. */
+    static boolean isRecorded(ItemStack item) {
+        return !tracks(item).isEmpty();
+    }
+
+    /** Номер звучащей песни; 0, если кассета чистая. */
+    static int index(ItemStack item) {
+        int size = tracks(item).size();
+        if (size <= 0) return 0;
+        ItemMeta meta = item.getItemMeta();
+        Integer stored = meta == null ? null
+                : meta.getPersistentDataContainer().get(INDEX_KEY, PersistentDataType.INTEGER);
+        if (stored == null || stored < 0) return 0;
+        return stored % size;
+    }
+
+    /** Материал пластинки, которая звучит сейчас; {@code null} — кассета чистая. */
+    static Material currentDisc(ItemStack item) {
+        List<Material> list = tracks(item);
+        if (list.isEmpty()) return null;
+        int i = index(item);
+        return i >= 0 && i < list.size() ? list.get(i) : list.get(0);
+    }
+
+    /** Номер записи в data/kassety.yml; {@code null} — кассета ещё не записана. */
+    static String id(ItemStack item) {
+        if (item == null) return null;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+        return meta.getPersistentDataContainer().get(ID_KEY, PersistentDataType.STRING);
+    }
+
+    // ===== СОЗДАНИЕ И ЗАПИСЬ =====
+
+    /** Цвет по метке в предмете; {@code null} — чистая кассета. */
+    static DyeColor colorOf(ItemStack item) {
+        if (!is(item)) return null;
+        String raw = item.getItemMeta().getPersistentDataContainer().get(COLOR_KEY, PersistentDataType.STRING);
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            return DyeColor.valueOf(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
     /** Готовая кассета: белое название без курсива и модель под цвет. */
     static ItemStack create(DyeColor color) {
         ItemStack item = new ItemStack(MATERIAL);
@@ -133,17 +238,66 @@ final class Cassette {
         return meta != null && meta.getPersistentDataContainer().has(COLOR_KEY, PersistentDataType.STRING);
     }
 
-    /** Цвет кассеты; {@code null} — чистая. Для не-кассеты тоже {@code null}. */
-    static DyeColor colorOf(ItemStack item) {
-        if (!is(item)) return null;
-        String raw = item.getItemMeta().getPersistentDataContainer().get(COLOR_KEY, PersistentDataType.STRING);
-        if (raw == null || raw.isEmpty()) return null;
-        try {
-            return DyeColor.valueOf(raw);
-        } catch (IllegalArgumentException ex) {
-            return null;
+    /**
+     * Записать песни в чистую кассету. Возвращает новый предмет; исходный не меняется.
+     * Пустой список или уже записанная кассета — возвращается тот же предмет без песен.
+     */
+    static ItemStack record(ItemStack cassette, List<Material> tracks) {
+        List<Material> list = new ArrayList<>();
+        if (tracks != null) {
+            for (Material material : tracks) {
+                if (material == null || material.isAir() || DiscTracks.trackOf(material) == null) continue;
+                list.add(material);
+                if (list.size() >= MAX_TRACKS) break;
+            }
         }
+        if (list.isEmpty()) return cassette;
+        ItemStack result = cassette.clone();
+        ItemMeta meta = result.getItemMeta();
+        if (meta == null) return cassette;
+        meta.getPersistentDataContainer().set(TRACKS_KEY, PersistentDataType.STRING, encodeTracks(list));
+        meta.getPersistentDataContainer().set(INDEX_KEY, PersistentDataType.INTEGER, 0);
+        if (meta.getPersistentDataContainer().get(ID_KEY, PersistentDataType.STRING) == null) {
+            meta.getPersistentDataContainer().set(ID_KEY, PersistentDataType.STRING, UUID.randomUUID().toString());
+        }
+        decorate(meta, colorOf(cassette), list, 0);
+        result.setItemMeta(meta);
+        return result;
     }
+
+    /** Перевести кассету на следующую песню (по кругу). Исходный предмет не меняется. */
+    static ItemStack advance(ItemStack cassette) {
+        List<Material> list = tracks(cassette);
+        if (list.isEmpty()) return cassette;
+        int next = nextIndex(index(cassette), list.size());
+        ItemStack result = cassette.clone();
+        ItemMeta meta = result.getItemMeta();
+        if (meta == null) return cassette;
+        meta.getPersistentDataContainer().set(INDEX_KEY, PersistentDataType.INTEGER, next);
+        decorate(meta, colorOf(cassette), list, next);
+        result.setItemMeta(meta);
+        return result;
+    }
+
+    /** Название и описание: песни списком, звучащая — белая подчёркнутая с «▶️». */
+    private static void decorate(ItemMeta meta, DyeColor color, List<Material> tracks, int index) {
+        meta.itemName(Component.text(name(color), NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
+        List<Component> lore = new ArrayList<>();
+        for (int i = 0; i < tracks.size(); i++) {
+            Component title = DiscTracks.title(tracks.get(i)).decoration(TextDecoration.ITALIC, false);
+            if (i == index) {
+                lore.add(Component.text("▶️ ", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                        .append(title.color(NamedTextColor.WHITE).decoration(TextDecoration.UNDERLINED, true)));
+            } else {
+                lore.add(title.color(NamedTextColor.GRAY));
+            }
+        }
+        meta.lore(lore.isEmpty() ? null : lore);
+        // Записанная кассета блестит, как зачарованная: видно, что на ней что-то есть.
+        meta.setEnchantmentGlintOverride(!tracks.isEmpty());
+    }
+
+    // ===== КРАФТ =====
 
     /**
      * Регистрирует крафты: чистая кассета, кассета сразу с красителем и перекраска
@@ -203,4 +357,12 @@ final class Cassette {
         for (RecipeChoice choice : ingredients) recipe.addIngredient(choice);
         Bukkit.addRecipe(recipe);
     }
+
+    private final Plugin plugin;
+
+    Cassette(Plugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ===== ВЗАИМОДЕЙСТВИЕ =====
 }

@@ -2,7 +2,9 @@ package com.yourserver.adaptation;
 
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.JukeboxPlayable;
+import net.kyori.adventure.text.Component;
 import org.bukkit.JukeboxSong;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.inventory.ItemStack;
@@ -39,6 +41,24 @@ final class DiscTracks {
         }
         long ticks = durationTicks(song.getLengthInSeconds());
         return ticks > 0 ? new Track(song.getKey(), song.getSound(), ticks) : null;
+    }
+
+    /** Песня пластинки по её материалу: сама пластинка «из ничего», без инвентаря. */
+    static Track trackOf(Material material) {
+        return material == null || material.isAir() ? null : resolve(new ItemStack(material));
+    }
+
+    /**
+     * Название песни для описания кассеты. Берётся из описания самой песни, а не из
+     * названия предмета: у пластинки предмет называется «Пластинка», а песня —
+     * «C418 - cat». Строка остаётся переводимой, поэтому клиент покажет свой язык.
+     */
+    static Component title(Material material) {
+        if (material == null || material.isAir()) return Component.empty();
+        JukeboxSong song = song(new ItemStack(material));
+        if (song == null) return Component.text(material.name());
+        Component description = song.getDescription();
+        return description == null ? Component.text(material.name()) : description;
     }
 
     static long durationTicks(float seconds) {

@@ -98,6 +98,7 @@ final class Layout {
     /** Что раньше лежало в корне, а теперь живёт в {@code data/}. */
     private static final String[] LEGACY_DATA = {
             "playerdata.yml", "blocks.yml", "jugs.yml", "apvsh.yml", "corals.yml", "sweet_berries.yml",
+            "kassety.yml",
             "constellations", "profiles", "medals/players", "voice/records"
     };
 

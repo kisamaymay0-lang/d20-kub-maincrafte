@@ -71,6 +71,46 @@ class CassetteTest {
     }
 
     @Test
+    void песниКрутятсяПоКругу() {
+        assertEquals(1, Cassette.nextIndex(0, 5));
+        assertEquals(2, Cassette.nextIndex(1, 5));
+        assertEquals(0, Cassette.nextIndex(4, 5), "после пятой песни снова первая");
+        assertEquals(0, Cassette.nextIndex(3, 0), "пустая кассета");
+        assertEquals(0, Cassette.nextIndex(-2, 3), "кривой номер не ломает список");
+    }
+
+    @Test
+    void песниХранятсяСписком() {
+        List<Material> tracks = List.of(Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_BLOCKS);
+        String encoded = Cassette.encodeTracks(tracks);
+        assertEquals("MUSIC_DISC_CAT,MUSIC_DISC_BLOCKS", encoded);
+        assertEquals(tracks, Cassette.decodeTracks(encoded), "порядок песен сохраняется");
+        assertEquals(List.of(), Cassette.decodeTracks(""));
+        assertEquals(List.of(), Cassette.decodeTracks(null));
+    }
+
+    @Test
+    void пропавшиеИЧужиеСтрокиПропускаются() {
+        assertEquals(List.of(Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_BLOCKS),
+                Cassette.decodeTracks("MUSIC_DISC_CAT, ЭТО_НЕ_МАТЕРИАЛ ,MUSIC_DISC_BLOCKS"));
+    }
+
+    @Test
+    void большеПятиПесенВКассетуНеЛезет() {
+        String seven = String.join(",",
+                "MUSIC_DISC_CAT", "MUSIC_DISC_BLOCKS", "MUSIC_DISC_CHIRP", "MUSIC_DISC_FAR",
+                "MUSIC_DISC_MALL", "MUSIC_DISC_MELLOHI", "MUSIC_DISC_STAL");
+        assertEquals(Cassette.MAX_TRACKS, Cassette.decodeTracks(seven).size());
+        assertEquals(5, Cassette.MAX_TRACKS);
+    }
+
+    @Test
+    void слотыНаполненияИдутПоПорядку() {
+        assertEquals(List.of(10, 11, 12, 13, 14), Apvsh.FILLING_ORDER,
+                "порядок песен на кассете — слева направо по слотам наполнения");
+    }
+
+    @Test
     void крафтИзПредметовАНеИзБлоков() {
         assertEquals(List.of(Material.NETHER_BRICK, Material.GOLD_NUGGET, Material.PAPER, Material.DRIED_KELP),
                 Cassette.base(), "незерский кирпич и сушёная ламинария — предметы");
