@@ -1,17 +1,24 @@
 package com.yourserver.adaptation;
 
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * ПКМ записанной кассетой в руке: список песен идёт по порядку — звучащей становится
- * следующая, прежняя уходит серой строкой. Звук при этом не играет: кассета звучит
- * только в медном нотном блоке.
+ * ПКМ записанной кассетой в руке: рука делает замах, а звучащей становится следующая
+ * песня. Шифт + ПКМ — то же самое, но в обратном порядке.
+ *
+ * <p>Список песен в описании при этом не переставляется: строки всегда идут в порядке
+ * записи, переезжает только отметка «▶».
+ *
+ * <p>Звук при переключении не играет: кассета звучит только в медном нотном блоке.
  */
 final class CassetteListener implements Listener {
 
@@ -21,31 +28,61 @@ final class CassetteListener implements Listener {
         this.catalog = catalog;
     }
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND) return;
-        if (event.getAction() != Action.RIGHT_CLICK_AIR) return;
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        EquipmentSlot hand = event.getHand();
+        if (hand == null) {
+            return;
+        }
 
-        ItemStack item = event.getItem();
-        if (!Cassette.isRecorded(item)) return;
+        // У медного блока и АПВШ на ПКМ своё меню — их не перебиваем, иначе
+        // кассету нельзя будет положить в слот таймера.
+        Block clicked = event.getClickedBlock();
+        if (clicked != null && opensItsOwnMenu(clicked)) {
+            return;
+        }
 
-        ItemStack next = Cassette.advance(item);
-        if (next.getAmount() > 1) {
-            // Стопка кассет: переключаем только ту, что в руке, остальные не трогаем.
-            ItemStack single = next.clone();
-            single.setAmount(1);
-            next.setAmount(next.getAmount() - 1);
-            event.getPlayer().getInventory().setItemInMainHand(next);
-            var left = event.getPlayer().getInventory().addItem(single);
-            for (ItemStack dropped : left.values()) {
-                event.getPlayer().getWorld().dropItem(event.getPlayer().getLocation(), dropped);
-            }
+        Player player = event.getPlayer();
+        Inventory inventory = player.getInventory();
+        ItemStack mainHand = inventory.getItemInMainHand();
+        ItemStack target = hand == EquipmentSlot.HAND ? mainHand : inventory.getItemInOffHand();
+        if (!Cassette.isRecorded(target)) {
+            return;
+        }
+        // Обе руки с кассетами: событие приходит на каждую — считаем один раз, по главной.
+        if (hand != EquipmentSlot.HAND && Cassette.isRecorded(mainHand)) {
+            return;
+        }
+
+        ItemStack changed = player.isSneaking()
+                ? Cassette.previous(target)
+                : Cassette.advance(target);
+
+        if (hand == EquipmentSlot.HAND) {
+            inventory.setItemInMainHand(changed);
+            player.swingMainHand();
         } else {
-            event.getPlayer().getInventory().setItemInMainHand(next);
+            inventory.setItemInOffHand(changed);
+            player.swingOffHand();
         }
 
         if (catalog != null) {
-            catalog.setPlaying(Cassette.id(next), Cassette.tracks(next), Cassette.index(next));
+            catalog.setPlaying(Cassette.id(changed), Cassette.tracks(changed), Cassette.index(changed));
         }
+    }
+
+    /** Блоки, которые сами обрабатывают ПКМ: сундуки, двери, кнопки, наши блоки. */
+    private static boolean opensItsOwnMenu(Block block) {
+        if (CraftEngineCopper.isCopper(block)) {
+            return true;
+        }
+        if (CraftEngineApvsh.isApvsh(block)) {
+            return true;
+        }
+        return block.getType().isInteractable();
     }
 }

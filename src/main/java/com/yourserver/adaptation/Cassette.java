@@ -7,6 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.FurnaceRecipe;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapelessRecipe;
@@ -38,12 +39,21 @@ import java.util.UUID;
  * получает блеск зачарования.
  *
  * <h2>Описание</h2>
- * Песни идут списком: звучащая — белая подчёркнутая с «▶️» в начале, остальные серые.
+ * Песни идут списком: звучащая — белая подчёркнутая с «▶» в начале, остальные серые.
+ * Порядок строк в описании не меняется никогда — переезжает только отметка.
  */
 final class Cassette {
 
     /** Больше пяти песен в кассету не влезает: столько слотов наполнения в АПВШ. */
     static final int MAX_TRACKS = 5;
+
+    /**
+     * Отметка звучащей песни. Только сам треугольник и пробел: с селектором
+     * варианта (VS16, U+FE0F) клиент рисует лишний квадратик рядом.
+     */
+    static final String MARKER = "\u25B6 ";
+    /** Селектор варианта: в тексте отметки его быть не должно (проверяется тестом). */
+    static final String VARIATION_SELECTOR = "\uFE0F";
 
     /**
      * Материал-основа. Внешний вид целиком задаёт модель из ресурспака, поэтому
@@ -130,6 +140,13 @@ final class Cassette {
         if (size <= 0) return 0;
         int safe = index < 0 ? 0 : index % size;
         return (safe + 1) % size;
+    }
+
+    /** Предыдущая песня по кругу: с первой — на последнюю. */
+    static int previousIndex(int index, int size) {
+        if (size <= 0) return 0;
+        int safe = index < 0 ? 0 : index % size;
+        return (safe - 1 + size) % size;
     }
 
     /** Песни в строку — так они и лежат в предмете. */
@@ -269,24 +286,38 @@ final class Cassette {
     static ItemStack advance(ItemStack cassette) {
         List<Material> list = tracks(cassette);
         if (list.isEmpty()) return cassette;
-        int next = nextIndex(index(cassette), list.size());
+        return withIndex(cassette, list, nextIndex(index(cassette), list.size()));
+    }
+
+    /** Тот же предмет с другим номером звучащей песни: список строк не переставляется. */
+    private static ItemStack withIndex(ItemStack cassette, List<Material> tracks, int index) {
         ItemStack result = cassette.clone();
         ItemMeta meta = result.getItemMeta();
         if (meta == null) return cassette;
-        meta.getPersistentDataContainer().set(INDEX_KEY, PersistentDataType.INTEGER, next);
-        decorate(meta, colorOf(cassette), list, next);
+        meta.getPersistentDataContainer().set(INDEX_KEY, PersistentDataType.INTEGER, index);
+        decorate(meta, colorOf(cassette), tracks, index);
         result.setItemMeta(meta);
         return result;
     }
 
-    /** Название и описание: песни списком, звучащая — белая подчёркнутая с «▶️». */
+    /** Перевести кассету на предыдущую песню (шифт + ПКМ). Порядок строк не меняется. */
+    static ItemStack previous(ItemStack cassette) {
+        List<Material> list = tracks(cassette);
+        if (list.isEmpty()) return cassette;
+        return withIndex(cassette, list, previousIndex(index(cassette), list.size()));
+    }
+
+    /**
+     * Название и описание: песни идут в порядке записи и местами не меняются;
+     * переезжает только отметка — белая подчёркнутая строка с «▶».
+     */
     private static void decorate(ItemMeta meta, DyeColor color, List<Material> tracks, int index) {
         meta.itemName(Component.text(name(color), NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
         List<Component> lore = new ArrayList<>();
         for (int i = 0; i < tracks.size(); i++) {
             Component title = DiscTracks.title(tracks.get(i)).decoration(TextDecoration.ITALIC, false);
             if (i == index) {
-                lore.add(Component.text("▶️ ", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                lore.add(Component.text(MARKER, NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
                         .append(title.color(NamedTextColor.WHITE).decoration(TextDecoration.UNDERLINED, true)));
             } else {
                 lore.add(title.color(NamedTextColor.GRAY));
@@ -336,6 +367,41 @@ final class Cassette {
             // 3. Перекраска готовой кассеты любого цвета.
             add(new NamespacedKey(plugin, "kasseta_paint_" + slug), create(color), List.of(anyCassette, dye));
         }
+    }
+
+    /**
+     * Плавка: любая кассета — чистая, окрашенная, записанная — в печке превращается
+     * в обычный незерский кирпич (предмет, не блок).
+     *
+     * <p>Основной рецепт ловит любую кассету предикатом: у записанных кассет своё
+     * описание и список песен, точным совпадением предмета их не поймать. Дополнительно
+     * регистрируются точные рецепты на все семнадцать чистых/окрашенных вариантов —
+     * на случай, если сервер не умеет предикат в печке.
+     */
+    void registerSmelting() {
+        NamespacedKey anyKey = new NamespacedKey(plugin, "kasseta_smelt");
+        if (Bukkit.getRecipe(anyKey) != null) Bukkit.removeRecipe(anyKey);
+        ItemStack brick = new ItemStack(Material.NETHER_BRICK);
+        try {
+            Bukkit.addRecipe(new FurnaceRecipe(anyKey, brick,
+                    RecipeChoice.predicateChoice(Cassette::is, create(null)), 0.1F, 200));
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Печка: не удалось зарегистрировать плавку любой кассеты "
+                    + "(сервер не принял предикат): " + ex.getMessage());
+        }
+
+        addSmelting("kasseta_smelt_plain", create(null), brick);
+
+        for (DyeColor color : DyeColor.values()) {
+            addSmelting("kasseta_smelt_" + slug(color), create(color), brick);
+        }
+    }
+
+    private void addSmelting(String keyName, ItemStack input, ItemStack result) {
+        NamespacedKey key = new NamespacedKey(plugin, keyName);
+        if (Bukkit.getRecipe(key) != null) Bukkit.removeRecipe(key);
+        Bukkit.addRecipe(new FurnaceRecipe(key, result.clone(),
+                new RecipeChoice.ExactChoice(input), 0.1F, 200));
     }
 
     /**

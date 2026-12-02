@@ -191,8 +191,11 @@ public void onEnable() {
     apvsh = new Apvsh(this, dataWriter, cassetteCatalog);
     getServer().getPluginManager().registerEvents(apvsh, this);
 
-    // Кассета: бесформенный крафт, окрашивание красителем при крафте и перекраска.
-    new Cassette(this).registerRecipes();
+    // Кассета: бесформенный крафт, окрашивание красителем при крафте, перекраска
+    // и плавка в незерский кирпич.
+    Cassette cassetteItem = new Cassette(this);
+    cassetteItem.registerRecipes();
+    cassetteItem.registerSmelting();
     getServer().getPluginManager().registerEvents(new CassetteListener(cassetteCatalog), this);
 
     // Блок сладких ягод.
