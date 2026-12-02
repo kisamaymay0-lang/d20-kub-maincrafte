@@ -45,7 +45,7 @@ final class DiscTracks {
 
     /** Песня пластинки по её материалу: сама пластинка «из ничего», без инвентаря. */
     static Track trackOf(Material material) {
-        return material == null || material.isAir() ? null : resolve(new ItemStack(material));
+        return material == null || material == Material.AIR ? null : resolve(new ItemStack(material));
     }
 
     /**
@@ -54,7 +54,7 @@ final class DiscTracks {
      * «C418 - cat». Строка остаётся переводимой, поэтому клиент покажет свой язык.
      */
     static Component title(Material material) {
-        if (material == null || material.isAir()) return Component.empty();
+        if (material == null || material == Material.AIR) return Component.empty();
         JukeboxSong song = song(new ItemStack(material));
         if (song == null) return Component.text(material.name());
         Component description = song.getDescription();

@@ -137,7 +137,7 @@ final class Cassette {
         if (tracks == null || tracks.isEmpty()) return "";
         StringBuilder text = new StringBuilder();
         for (Material material : tracks) {
-            if (material == null || material.isAir()) continue;
+            if (material == null || material == Material.AIR) continue;
             if (text.length() > 0) text.append(',');
             text.append(material.name());
         }
@@ -157,7 +157,7 @@ final class Cassette {
             } catch (IllegalArgumentException ex) {
                 continue;
             }
-            if (material.isAir()) continue;
+            if (material == Material.AIR) continue;
             tracks.add(material);
             if (tracks.size() >= MAX_TRACKS) break;
         }
@@ -246,7 +246,7 @@ final class Cassette {
         List<Material> list = new ArrayList<>();
         if (tracks != null) {
             for (Material material : tracks) {
-                if (material == null || material.isAir() || DiscTracks.trackOf(material) == null) continue;
+                if (material == null || material == Material.AIR || DiscTracks.trackOf(material) == null) continue;
                 list.add(material);
                 if (list.size() >= MAX_TRACKS) break;
             }

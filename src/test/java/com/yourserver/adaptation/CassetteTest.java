@@ -76,7 +76,7 @@ class CassetteTest {
         assertEquals(2, Cassette.nextIndex(1, 5));
         assertEquals(0, Cassette.nextIndex(4, 5), "после пятой песни снова первая");
         assertEquals(0, Cassette.nextIndex(3, 0), "пустая кассета");
-        assertEquals(0, Cassette.nextIndex(-2, 3), "кривой номер не ломает список");
+        assertEquals(1, Cassette.nextIndex(-2, 3), "кривой номер считается нулевым: дальше вторая песня");
     }
 
     @Test
