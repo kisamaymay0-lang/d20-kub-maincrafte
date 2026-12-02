@@ -23,16 +23,23 @@ import java.util.Set;
  */
 final class CassetteCatalog {
 
+    private final JavaPlugin plugin;
     private final File file;
     private final FileConfiguration data;
     private final BatchedYamlFile storage;
 
     CassetteCatalog(JavaPlugin plugin, AsyncTextWriter writer) {
+        this.plugin = plugin;
         this.file = Layout.data(plugin, "kassety.yml").toFile();
         this.data = YamlConfiguration.loadConfiguration(file);
-        this.data.options().setHeader(List.of(
-                "Записи кассет: номер, кто записал, песни, какая звучит сейчас и в каких блоках стоит.",
-                "Файл ведёт плагин — правки руками он перезапишет."));
+        try {
+            this.data.options().setHeader(List.of(
+                    "Записи кассет: номер, кто записал, песни, какая звучит сейчас и в каких блоках стоит.",
+                    "Файл ведёт плагин — правки руками он перезапишет."));
+        } catch (RuntimeException error) {
+            // Шапка файла — удобство, а не необходимость: без неё каталог работает.
+            plugin.getLogger().warning("kassety.yml: шапку не поставить: " + error.getMessage());
+        }
         this.storage = new BatchedYamlFile(plugin, writer, file.toPath(), data::saveToString);
     }
 

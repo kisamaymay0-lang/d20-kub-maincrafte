@@ -385,9 +385,11 @@ final class Cassette {
         try {
             Bukkit.addRecipe(new FurnaceRecipe(anyKey, brick,
                     RecipeChoice.predicateChoice(Cassette::is, create(null)), 0.1F, 200));
-        } catch (RuntimeException ex) {
-            plugin.getLogger().warning("Печка: не удалось зарегистрировать плавку любой кассеты "
-                    + "(сервер не принял предикат): " + ex.getMessage());
+        } catch (Throwable error) {
+            // Сервер мог не принять предикат в печке — это не повод падать всему плагину.
+            plugin.getLogger().log(java.util.logging.Level.WARNING,
+                    "Печка: плавка любой кассеты не зарегистрировалась (предикат не принят), "
+                            + "останутся точные рецепты на чистые и окрашенные", error);
         }
 
         addSmelting("kasseta_smelt_plain", create(null), brick);

@@ -137,7 +137,13 @@ public void onEnable() {
             this
     );
 
-    cassetteCatalog = new CassetteCatalog(this, dataWriter);
+    try {
+        cassetteCatalog = new CassetteCatalog(this, dataWriter);
+    } catch (Throwable error) {
+        cassetteCatalog = null;
+        getLogger().log(java.util.logging.Level.WARNING, "Кассета: каталог data/kassety.yml не открылся — "
+                + "записи кассет не будут сохраняться в файл", error);
+    }
 
     copperBlockListener =
             new CopperBlockListener(this, dataWriter, cassetteCatalog);
@@ -192,11 +198,22 @@ public void onEnable() {
     getServer().getPluginManager().registerEvents(apvsh, this);
 
     // Кассета: бесформенный крафт, окрашивание красителем при крафте, перекраска
-    // и плавка в незерский кирпич.
-    Cassette cassetteItem = new Cassette(this);
-    cassetteItem.registerRecipes();
-    cassetteItem.registerSmelting();
-    getServer().getPluginManager().registerEvents(new CassetteListener(cassetteCatalog), this);
+    // и плавка в незерский кирпич. Каждый шаг в своём try: если сервер не примет
+    // какой-то рецепт, остальные возможности и весь плагин должны остаться живыми.
+    Cassette cassetteItem = null;
+    try {
+        cassetteItem = new Cassette(this);
+        cassetteItem.registerRecipes();
+        getServer().getPluginManager().registerEvents(new CassetteListener(cassetteCatalog), this);
+    } catch (Throwable error) {
+        getLogger().log(java.util.logging.Level.WARNING, "Кассета: крафты не зарегистрировались — "
+                + "предмет останется только у тех, у кого уже есть", error);
+    }
+    try {
+        if (cassetteItem != null) cassetteItem.registerSmelting();
+    } catch (Throwable error) {
+        getLogger().log(java.util.logging.Level.WARNING, "Кассета: плавка в печке не зарегистрировалась", error);
+    }
 
     // Блок сладких ягод.
     sweetBerryBlock = new SweetBerryBlock(this, dataWriter);
