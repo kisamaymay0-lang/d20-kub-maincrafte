@@ -1,0 +1,206 @@
+package com.yourserver.adaptation;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Bukkit;
+import org.bukkit.DyeColor;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.RecipeChoice;
+import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Кассета: один предмет и семнадцать моделей из ресурспака — чистая и по одной на
+ * каждый краситель.
+ *
+ * <h2>Крафт (бесформенный)</h2>
+ * Незерский кирпич (предмет, не блок), золотой самородок, бумага и сушёная ламинария
+ * (предмет, не блок) дают чистую «Кассету». Если в сетку положить ещё и краситель,
+ * сразу получается окрашенная кассета. Готовую кассету любого цвета можно перекрасить:
+ * она плюс краситель в сетке — и новый цвет с новым названием.
+ *
+ * <h2>Название</h2>
+ * Всегда белое и без курсива, как у обычных предметов: «Кассета», «Зелёная кассета».
+ * Цвет и название целиком берутся из красителя — сама модель задаётся строкой
+ * {@code f8resurs:kasseta[_цвет]}.
+ */
+final class Cassette {
+
+    /**
+     * Материал-основа. Внешний вид целиком задаёт модель из ресурспака, поэтому
+     * важен не материал, а модель и метка в NBT.
+     */
+    static final Material MATERIAL = Material.PAPER;
+
+    /** Что нужно в сетке, кроме красителя: незерский кирпич, самородок, бумага, ламинария. */
+    private static final List<Material> BASE = List.of(
+            Material.NETHER_BRICK, Material.GOLD_NUGGET, Material.PAPER, Material.DRIED_KELP);
+
+    /** Имя модели в ресурспаке для каждого красителя. */
+    private static final Map<DyeColor, String> SLUGS = new EnumMap<>(DyeColor.class);
+    /** Прилагательное в названии: «Зелёная кассета». */
+    private static final Map<DyeColor, String> ADJECTIVES = new EnumMap<>(DyeColor.class);
+
+    static {
+        put(DyeColor.WHITE, "white", "Белая");
+        put(DyeColor.ORANGE, "orange", "Оранжевая");
+        put(DyeColor.MAGENTA, "purple", "Пурпурная");
+        put(DyeColor.LIGHT_BLUE, "light_blue", "Голубая");
+        put(DyeColor.YELLOW, "yellow", "Жёлтая");
+        put(DyeColor.LIME, "lime", "Лаймовая");
+        put(DyeColor.PINK, "pink", "Розовая");
+        put(DyeColor.GRAY, "gray", "Серая");
+        put(DyeColor.LIGHT_GRAY, "light_gray", "Светло-серая");
+        put(DyeColor.CYAN, "turquoise", "Бирюзовая");
+        put(DyeColor.PURPLE, "lilac", "Сиреневая");
+        put(DyeColor.BLUE, "blue", "Синяя");
+        put(DyeColor.BROWN, "brown", "Коричневая");
+        put(DyeColor.GREEN, "green", "Зелёная");
+        put(DyeColor.RED, "red", "Красная");
+        put(DyeColor.BLACK, "black", "Чёрная");
+    }
+
+    /** Цвет кассеты хранится в самом предмете: без него не отличить модели друг от друга. */
+    private static final NamespacedKey COLOR_KEY = new NamespacedKey("f8resurs", "kasseta_color");
+
+    private final Plugin plugin;
+
+    Cassette(Plugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private static void put(DyeColor color, String slug, String adjective) {
+        SLUGS.put(color, slug);
+        ADJECTIVES.put(color, adjective);
+    }
+
+    /** Хвост имени модели: {@code green} у зелёного красителя. */
+    static String slug(DyeColor color) {
+        if (color == null) return "";
+        String slug = SLUGS.get(color);
+        return slug == null ? "" : slug;
+    }
+
+    /** Имя модели: {@code kasseta} без красителя, иначе {@code kasseta_<цвет>}. */
+    static String model(DyeColor color) {
+        String slug = slug(color);
+        return slug.isEmpty() ? "kasseta" : "kasseta_" + slug;
+    }
+
+    /** Название предмета: «Кассета» или «Зелёная кассета». */
+    static String name(DyeColor color) {
+        if (color == null) return "Кассета";
+        String adjective = ADJECTIVES.get(color);
+        return adjective == null ? "Кассета" : adjective + " кассета";
+    }
+
+    /** Краситель для этого цвета: {@code DyeColor.GREEN} → {@code GREEN_DYE}. */
+    static Material dye(DyeColor color) {
+        return Material.valueOf(color.name() + "_DYE");
+    }
+
+    /** Ингредиенты крафта без красителя — в том же порядке, что в описании. */
+    static List<Material> base() {
+        return BASE;
+    }
+
+    /** Готовая кассета: белое название без курсива и модель под цвет. */
+    static ItemStack create(DyeColor color) {
+        ItemStack item = new ItemStack(MATERIAL);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
+        meta.itemName(Component.text(name(color), NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
+        meta.setItemModel(new NamespacedKey("f8resurs", model(color)));
+        meta.getPersistentDataContainer().set(COLOR_KEY, PersistentDataType.STRING, color == null ? "" : color.name());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Это кассета (любого цвета), а не обычная бумага. */
+    static boolean is(ItemStack item) {
+        if (item == null || item.getType() != MATERIAL) return false;
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && meta.getPersistentDataContainer().has(COLOR_KEY, PersistentDataType.STRING);
+    }
+
+    /** Цвет кассеты; {@code null} — чистая. Для не-кассеты тоже {@code null}. */
+    static DyeColor colorOf(ItemStack item) {
+        if (!is(item)) return null;
+        String raw = item.getItemMeta().getPersistentDataContainer().get(COLOR_KEY, PersistentDataType.STRING);
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            return DyeColor.valueOf(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Регистрирует крафты: чистая кассета, кассета сразу с красителем и перекраска
+     * готовой. Ключи удаляются перед добавлением, чтобы /reload не ловил дубли.
+     */
+    void registerRecipes() {
+        List<String> keys = new ArrayList<>();
+        keys.add("kasseta");
+        for (DyeColor color : DyeColor.values()) {
+            keys.add("kasseta_" + slug(color));
+            keys.add("kasseta_paint_" + slug(color));
+        }
+        for (String key : keys) {
+            NamespacedKey id = new NamespacedKey(plugin, key);
+            if (Bukkit.getRecipe(id) != null) Bukkit.removeRecipe(id);
+        }
+
+        // 1. Чистая кассета: кирпич + самородок + бумага + ламинария.
+        add(new NamespacedKey(plugin, "kasseta"), create(null), baseChoices());
+
+        // Любая готовая кассета — как ингредиент перекраски.
+        List<ItemStack> everyCassette = new ArrayList<>();
+        for (DyeColor color : DyeColor.values()) everyCassette.add(create(color));
+        everyCassette.add(create(null));
+        RecipeChoice anyCassette = new RecipeChoice.ExactChoice(everyCassette.toArray(new ItemStack[0]));
+
+        for (DyeColor color : DyeColor.values()) {
+            String slug = slug(color);
+            RecipeChoice dye = new RecipeChoice.MaterialChoice(dye(color));
+
+            // 2. Кассета сразу с красителем: те же четыре ингредиента плюс краситель.
+            List<RecipeChoice> fresh = new ArrayList<>(baseChoices());
+            fresh.add(dye);
+            add(new NamespacedKey(plugin, "kasseta_" + slug), create(color), fresh);
+
+            // 3. Перекраска готовой кассеты любого цвета.
+            add(new NamespacedKey(plugin, "kasseta_paint_" + slug), create(color), List.of(anyCassette, dye));
+        }
+    }
+
+    /**
+     * Четыре ингредиента без красителя. Бумага — точным предметом: иначе кассета
+     * (она тоже сделана из бумаги) сошла бы за бумагу.
+     */
+    private static List<RecipeChoice> baseChoices() {
+        List<RecipeChoice> choices = new ArrayList<>();
+        for (Material material : BASE) {
+            choices.add(material == Material.PAPER
+                    ? new RecipeChoice.ExactChoice(new ItemStack(Material.PAPER))
+                    : new RecipeChoice.MaterialChoice(material));
+        }
+        return choices;
+    }
+
+    private void add(NamespacedKey key, ItemStack result, List<RecipeChoice> ingredients) {
+        ShapelessRecipe recipe = new ShapelessRecipe(key, result);
+        for (RecipeChoice choice : ingredients) recipe.addIngredient(choice);
+        Bukkit.addRecipe(recipe);
+    }
+}

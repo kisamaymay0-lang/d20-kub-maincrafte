@@ -1,0 +1,81 @@
+package com.yourserver.adaptation;
+
+import org.bukkit.DyeColor;
+import org.bukkit.Material;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Кассета: имена моделей из ресурспака, названия по красителям и ингредиенты крафта.
+ * Сам предмет (ItemStack) здесь не создаётся — в тестах нет Bukkit-сервера.
+ */
+class CassetteTest {
+
+    /** Ровно те модели, что заказаны: чистая и по одной на каждый краситель. */
+    private static final Set<String> MODELS = Set.of(
+            "kasseta", "kasseta_black", "kasseta_brown", "kasseta_gray", "kasseta_light_gray",
+            "kasseta_orange", "kasseta_red", "kasseta_blue", "kasseta_green", "kasseta_light_blue",
+            "kasseta_lilac", "kasseta_lime", "kasseta_pink", "kasseta_purple", "kasseta_turquoise",
+            "kasseta_white", "kasseta_yellow");
+
+    @Test
+    void моделиКаждогоКрасителяСовпадаютСРесурспаком() {
+        Set<String> all = new HashSet<>();
+        all.add(Cassette.model(null));
+        for (DyeColor color : DyeColor.values()) all.add(Cassette.model(color));
+        assertEquals(MODELS, all);
+        assertEquals(17, all.size(), "16 красителей и одна чистая кассета");
+    }
+
+    @Test
+    void особыеЦветаНазываютсяПоЗаказу() {
+        assertEquals("purple", Cassette.slug(DyeColor.MAGENTA), "пурпурный краситель");
+        assertEquals("lilac", Cassette.slug(DyeColor.PURPLE), "сиреневый краситель");
+        assertEquals("turquoise", Cassette.slug(DyeColor.CYAN), "бирюзовый краситель");
+        assertEquals("light_gray", Cassette.slug(DyeColor.LIGHT_GRAY));
+    }
+
+    @Test
+    void названияБелыеИПоКрасителю() {
+        assertEquals("Кассета", Cassette.name(null));
+        assertEquals("Зелёная кассета", Cassette.name(DyeColor.GREEN));
+        assertEquals("Пурпурная кассета", Cassette.name(DyeColor.MAGENTA));
+        assertEquals("Сиреневая кассета", Cassette.name(DyeColor.PURPLE));
+        assertEquals("Бирюзовая кассета", Cassette.name(DyeColor.CYAN));
+        assertEquals("Светло-серая кассета", Cassette.name(DyeColor.LIGHT_GRAY));
+        assertEquals("Чёрная кассета", Cassette.name(DyeColor.BLACK));
+        for (DyeColor color : DyeColor.values()) {
+            assertTrue(Cassette.name(color).endsWith(" кассета"), Cassette.name(color));
+            assertFalse(Cassette.name(color).contains("_"), Cassette.name(color));
+        }
+    }
+
+    @Test
+    void уКаждогоКрасителяЕстьСвойПредметКрасителя() {
+        Set<Material> dyes = new HashSet<>();
+        for (DyeColor color : DyeColor.values()) {
+            Material dye = Cassette.dye(color);
+            assertNotNull(dye);
+            assertTrue(dye.name().endsWith("_DYE"), dye.name());
+            dyes.add(dye);
+        }
+        assertEquals(16, dyes.size(), "шестнадцать разных красителей");
+    }
+
+    @Test
+    void крафтИзПредметовАНеИзБлоков() {
+        assertEquals(List.of(Material.NETHER_BRICK, Material.GOLD_NUGGET, Material.PAPER, Material.DRIED_KELP),
+                Cassette.base(), "незерский кирпич и сушёная ламинария — предметы");
+        assertFalse(Cassette.base().contains(Material.NETHER_BRICKS), "незерский блок не подходит");
+        assertFalse(Cassette.base().contains(Material.DRIED_KELP_BLOCK), "блок ламинарии не подходит");
+        assertEquals(Material.PAPER, Cassette.MATERIAL);
+    }
+}

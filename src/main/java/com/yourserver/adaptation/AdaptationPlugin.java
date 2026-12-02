@@ -187,6 +187,9 @@ public void onEnable() {
     apvsh = new Apvsh(this, dataWriter);
     getServer().getPluginManager().registerEvents(apvsh, this);
 
+    // Кассета: бесформенный крафт, окрашивание красителем при крафте и перекраска.
+    new Cassette(this).registerRecipes();
+
     // Блок сладких ягод.
     sweetBerryBlock = new SweetBerryBlock(this, dataWriter);
     getServer().getPluginManager().registerEvents(sweetBerryBlock, this);
