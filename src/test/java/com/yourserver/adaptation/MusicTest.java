@@ -46,12 +46,10 @@ class MusicTest {
         byte[] second = filled(265, (byte) 2);
 
         java.io.ByteArrayOutputStream ogg = new java.io.ByteArrayOutputStream();
-        writePage(ogg, new byte[][]{head});
-        writePage(ogg, new byte[][]{tags});
-        writePage(ogg, new byte[][]{first});
-        writePage(ogg, new byte[][]{
-                java.util.Arrays.copyOfRange(second, 0, 255),
-                java.util.Arrays.copyOfRange(second, 255, 265)});
+        writePage(ogg, new int[]{8}, head);
+        writePage(ogg, new int[]{8}, tags);
+        writePage(ogg, new int[]{100}, first);
+        writePage(ogg, new int[]{255, 10}, second);
 
         java.nio.file.Path file = java.nio.file.Files.createTempFile("f8-opus", ".opus");
         java.nio.file.Files.write(file, ogg.toByteArray());
@@ -70,22 +68,8 @@ class MusicTest {
         return data;
     }
 
-    /** Страница Ogg: сегмент 255 означает продолжение пакета. */
-    private static void writePage(java.io.ByteArrayOutputStream out, byte[][] packets) {
-        java.io.ByteArrayOutputStream payload = new java.io.ByteArrayOutputStream();
-        java.io.ByteArrayOutputStream table = new java.io.ByteArrayOutputStream();
-        for (byte[] packet : packets) {
-            int offset = 0;
-            int left = packet.length;
-            while (left >= 255) {
-                table.write(255);
-                payload.write(packet, offset, 255);
-                offset += 255;
-                left -= 255;
-            }
-            table.write(left);
-            payload.write(packet, offset, left);
-        }
+    /** Страница Ogg: таблица сегментов и полезная нагрузка как есть. */
+    private static void writePage(java.io.ByteArrayOutputStream out, int[] segments, byte[] payload) {
         out.write('O');
         out.write('g');
         out.write('g');
@@ -94,9 +78,9 @@ class MusicTest {
         out.write(0);
         for (int i = 0; i < 8; i++) out.write(0);
         for (int i = 0; i < 12; i++) out.write(0);
-        out.write(table.size());
-        out.writeBytes(table.toByteArray());
-        out.writeBytes(payload.toByteArray());
+        out.write(segments.length);
+        for (int segment : segments) out.write(segment);
+        out.writeBytes(payload);
     }
 
     @Test
