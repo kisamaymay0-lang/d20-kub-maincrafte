@@ -54,6 +54,8 @@ final class MusicPack {
     private boolean autoInstall = true;
     /** Сколько своих треков сервер держит всего: пак растёт вместе с каталогом. */
     private int maxTracks = 50;
+    /** Куда играть свою музыку: auto — через Plasmo Voice, если он есть. */
+    private String backend = "auto";
 
     MusicPack(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -76,6 +78,7 @@ final class MusicPack {
         craftengineReload = config.getBoolean("music.craftengine-reload", true);
         autoInstall = config.getBoolean("music.auto-install", true);
         maxTracks = Math.max(1, config.getInt("music.max-tracks", 50));
+        backend = config.getString("music.backend", "auto");
 
         Path root = serverRoot();
         folder = folderName == null || folderName.isBlank() ? null : root.resolve(folderName).normalize();
@@ -124,6 +127,18 @@ final class MusicPack {
     /** Лимит каталога: 50 треков по ~3 МБ — это уже ~150 МБ пака. */
     int maxTracks() {
         return maxTracks;
+    }
+
+    /** {@code auto} (голос, если он есть), {@code voice} или {@code pack}. */
+    String backend() {
+        return backend == null ? "auto" : backend.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Куда складываются Opus-версии треков для голосового чата. */
+    Path voiceDir() {
+        File data = plugin.getDataFolder();
+        return (data == null ? new File("music/voice") : new File(data, "music/voice"))
+                .toPath().toAbsolutePath().normalize();
     }
 
     /**

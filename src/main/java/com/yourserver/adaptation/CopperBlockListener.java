@@ -90,6 +90,9 @@ public class CopperBlockListener implements Listener {
 
     private static final long AGING_INTERVAL_TICKS = 20L;
     private static final double DISC_RANGE = 65.0;
+    /** Сквозные номера сессий проигрывателя: по ним глушится звук в голосовом чате. */
+    private static final java.util.concurrent.atomic.AtomicLong SESSION_IDS =
+            new java.util.concurrent.atomic.AtomicLong();
     private static final long DEBOUNCE_MS = 400L;
 
     private final JavaPlugin plugin;
@@ -113,6 +116,8 @@ public class CopperBlockListener implements Listener {
     private final CassetteCatalog cassetteCatalog;
     /** Настройки музыки: громкость, радиус и адрес пака (может быть не передан). */
     private final MusicPack musicPack;
+    /** Голосовой чат вместо ресурспака; {@code null} — не подключён. */
+    private final VoiceMusic voiceMusic;
 
     private final Set<Integer> blockedSlots =
             new HashSet<>();
@@ -144,18 +149,19 @@ public class CopperBlockListener implements Listener {
     private BukkitTask powerTask;
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer) {
-        this(plugin, writer, null, null);
+        this(plugin, writer, null, null, null);
     }
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer, CassetteCatalog cassetteCatalog) {
-        this(plugin, writer, cassetteCatalog, null);
+        this(plugin, writer, cassetteCatalog, null, null);
     }
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer, CassetteCatalog cassetteCatalog,
-                               MusicPack musicPack) {
+                               MusicPack musicPack, VoiceMusic voiceMusic) {
         this.plugin = plugin;
         this.cassetteCatalog = cassetteCatalog;
         this.musicPack = musicPack;
+        this.voiceMusic = voiceMusic;
 
         this.copperBlockKey =
                 new NamespacedKey(plugin, "copper_block");
@@ -1185,6 +1191,16 @@ public class CopperBlockListener implements Listener {
         float volume = musicPack == null ? 4.0f : (float) musicPack.volume();
         double range = musicPack == null ? DISC_RANGE : musicPack.range();
 
+        // Своя музыка через голосовой чат: пак не нужен, звук идёт кадрами.
+        if (track.custom() && voiceMusic != null && voiceMusic.enabled()) {
+            String songId = VoiceMusic.songIdOf(track);
+            if (songId != null) {
+                voiceMusic.play(session.id, session.loc.clone().add(0.5, 1.0, 0.5), songId,
+                        (int) Math.round(range));
+                return;
+            }
+        }
+
         for (Player p : world.getPlayers()) {
             if (p.getLocation().distance(session.loc) > range) {
                 continue;
@@ -1199,6 +1215,9 @@ public class CopperBlockListener implements Listener {
     }
 
     private void stopDiscSound(DiscSession session) {
+        if (voiceMusic != null) {
+            voiceMusic.stop(session.id);
+        }
         stopTrackSound(session.loc, session.track);
     }
 
@@ -2082,6 +2101,9 @@ public class CopperBlockListener implements Listener {
          * песня запускалась бы заново.
          */
         long guardUntilMs;
+
+        /** Номер сессии: по нему голосовой чат останавливает свой источник звука. */
+        final long id = SESSION_IDS.incrementAndGet();
 
         boolean playing;
         long elapsedTicks;

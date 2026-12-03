@@ -87,6 +87,7 @@ public class AdaptationPlugin extends JavaPlugin implements Listener {
     /** Своя музыка: каталог треков и музыка в ресурспаке. */
     private MusicSongs musicSongs;
     private MusicPack musicPack;
+    private VoiceMusic voiceMusic;
     private SpecialCatch specialCatch;
     private ConstellationManager constellationManager;
     private ProfileManager profileManager;
@@ -145,6 +146,12 @@ public void onEnable() {
     try {
         musicPack = new MusicPack(this);
         musicSongs = new MusicSongs(this, dataWriter);
+        try {
+            voiceMusic = new VoiceMusic(this, musicPack, musicSongs);
+        } catch (RuntimeException error) {
+            getLogger().log(java.util.logging.Level.WARNING, "Музыка: голосовой чат не подключился", error);
+            voiceMusic = null;
+        }
     } catch (Throwable error) {
         getLogger().log(java.util.logging.Level.WARNING, "Музыка: каталог треков не открылся", error);
     }
@@ -158,7 +165,7 @@ public void onEnable() {
     }
 
     copperBlockListener =
-            new CopperBlockListener(this, dataWriter, cassetteCatalog, musicPack);
+            new CopperBlockListener(this, dataWriter, cassetteCatalog, musicPack, voiceMusic);
 
     getServer().getPluginManager().registerEvents(
             copperBlockListener,
@@ -347,6 +354,10 @@ public void onEnable() {
 
     @Override
     public void onDisable() {
+        if (voiceMusic != null) {
+            voiceMusic.shutdown();
+        }
+
         cleanupAll();
 
         if (diceRollListener != null) {
@@ -1775,6 +1786,11 @@ public void onEnable() {
     /** Настройки музыки и ресурспака; {@code null}, если не поднялись. */
     public MusicPack musicPack() {
         return musicPack;
+    }
+
+    /** Музыка через голосовой чат; {@code null} — не подключена. */
+    public VoiceMusic voiceMusic() {
+        return voiceMusic;
     }
 
     public Apvsh getApvsh() {

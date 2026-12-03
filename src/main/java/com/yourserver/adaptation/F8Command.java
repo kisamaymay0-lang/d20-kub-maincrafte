@@ -1468,8 +1468,16 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         }
 
         applyTrack(player, song);
-        player.sendMessage("§7Треков в каталоге: " + songs.size() + " из " + pack.maxTracks()
-                + ". Собираю пак, чтобы музыку услышали все…");
+        player.sendMessage("§7Треков в каталоге: " + songs.size() + " из " + pack.maxTracks() + ".");
+
+        VoiceMusic voice = plugin.voiceMusic();
+        if (voice != null && voice.enabled()) {
+            // Звук идёт кадрами через Plasmo Voice: ни пака, ни пересборки, ни скачивания.
+            voice.prepare(song.id());
+            player.sendMessage("§7Трек пойдёт через Plasmo Voice — пак пересобирать не нужно.");
+            return;
+        }
+        player.sendMessage("§7Собираю пак, чтобы музыку услышали все…");
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             List<String> report = pack.rebuild(songs);

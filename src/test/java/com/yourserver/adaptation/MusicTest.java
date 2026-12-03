@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,6 +35,68 @@ class MusicTest {
         assertTrue(MusicSongs.slug("Очень длинное название трека для проверки обрезки").length() <= 32);
         assertEquals("schuka", MusicSongs.slug("Щука"));
         assertEquals("yolka", MusicSongs.slug("Ёлка"));
+    }
+
+    @Test
+    void кадрыИзOggOpus() throws Exception {
+        byte[] head = "OpusHead".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] tags = "OpusTags".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        byte[] first = filled(100, (byte) 1);
+        // 265 байт = 255 + 10: пакет продолжается на следующем сегменте.
+        byte[] second = filled(265, (byte) 2);
+
+        java.io.ByteArrayOutputStream ogg = new java.io.ByteArrayOutputStream();
+        writePage(ogg, new byte[][]{head});
+        writePage(ogg, new byte[][]{tags});
+        writePage(ogg, new byte[][]{first});
+        writePage(ogg, new byte[][]{
+                java.util.Arrays.copyOfRange(second, 0, 255),
+                java.util.Arrays.copyOfRange(second, 255, 265)});
+
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("f8-opus", ".opus");
+        java.nio.file.Files.write(file, ogg.toByteArray());
+        java.util.List<byte[]> frames = MusicOpus.frames(file);
+        java.nio.file.Files.deleteIfExists(file);
+
+        // Служебные OpusHead/OpusTags в поток кадров не попадают.
+        assertEquals(2, frames.size());
+        assertArrayEquals(first, frames.get(0));
+        assertArrayEquals(second, frames.get(1));
+    }
+
+    private static byte[] filled(int size, byte value) {
+        byte[] data = new byte[size];
+        java.util.Arrays.fill(data, value);
+        return data;
+    }
+
+    /** Страница Ogg: сегмент 255 означает продолжение пакета. */
+    private static void writePage(java.io.ByteArrayOutputStream out, byte[][] packets) {
+        java.io.ByteArrayOutputStream payload = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream table = new java.io.ByteArrayOutputStream();
+        for (byte[] packet : packets) {
+            int offset = 0;
+            int left = packet.length;
+            while (left >= 255) {
+                table.write(255);
+                payload.write(packet, offset, 255);
+                offset += 255;
+                left -= 255;
+            }
+            table.write(left);
+            payload.write(packet, offset, left);
+        }
+        out.write('O');
+        out.write('g');
+        out.write('g');
+        out.write('S');
+        out.write(0);
+        out.write(0);
+        for (int i = 0; i < 8; i++) out.write(0);
+        for (int i = 0; i < 12; i++) out.write(0);
+        out.write(table.size());
+        out.writeBytes(table.toByteArray());
+        out.writeBytes(payload.toByteArray());
     }
 
     @Test
