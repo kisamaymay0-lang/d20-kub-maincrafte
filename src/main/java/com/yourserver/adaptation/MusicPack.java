@@ -129,6 +129,16 @@ final class MusicPack {
     }
 
     /**
+     * Сюда можно положить аудиофайл руками (mp3, ogg, m4a, wav, opus) и добавить его
+     * командой {@code /f8 music "Название" "имя-файла"} — без ссылок и без yt-dlp.
+     */
+    Path incomingDir() {
+        File data = plugin.getDataFolder();
+        return (data == null ? new File("music/incoming") : new File(data, "music/incoming"))
+                .toPath().toAbsolutePath().normalize();
+    }
+
+    /**
      * Пересобирать пак силами CraftEngine. У большинства серверов пак раздаёт он:
      * папка пака лежит в {@code plugins/CraftEngine/resources/}, а ссылку выдаёт его
      * собственный HTTP-сервер — тогда {@code pack-url} не нужен вовсе.

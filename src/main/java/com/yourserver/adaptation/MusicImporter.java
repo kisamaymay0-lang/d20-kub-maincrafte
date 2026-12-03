@@ -9,8 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
@@ -48,36 +50,102 @@ final class MusicImporter {
 
     static Result fetch(MusicPack pack, String url, Path workDir) throws IOException, InterruptedException {
         Files.createDirectories(workDir);
+
+        if (!isLink(url)) {
+            // Не ссылка — значит файл, который владелец положил в music/incoming.
+            Path source = localFile(pack, url);
+            if (source == null) {
+                throw new IOException("файл «" + url + "» не найден в " + pack.incomingDir());
+            }
+            return toOgg(pack, source, workDir);
+        }
+
         if (isYoutube(url)) {
-            Path out = workDir.resolve("yt-" + System.nanoTime() + ".ogg");
-            // Обе программы нужны сразу: yt-dlp качает, ffmpeg перекодирует дорожку
-            // в vorbis. Путь к ffmpeg отдаём yt-dlp явно — иначе он искал бы его в PATH.
             String ytdlp = MusicTools.ensure(pack, MusicTools.Tool.YTDLP);
             String ffmpeg = MusicTools.ensure(pack, MusicTools.Tool.FFMPEG);
-            runOrFail(List.of(ytdlp, "-x", "--audio-format", "vorbis", "--audio-quality", "4",
-                    "--ffmpeg-location", ffmpeg, "--no-playlist", "-o", out.toString(), url),
+            String prefix = "yt-" + System.nanoTime();
+            // Имя без жёсткого расширения: что именно сохранит yt-dlp — vorbis, opus
+            // или вообще исходный поток — решает он сам. Поэтому потом просто ищем
+            // любой файл с нашим префиксом и при необходимости перекодируем сами.
+            Path template = workDir.resolve(prefix + ".%(ext)s");
+            Path log = runOrFail(List.of(ytdlp, "-x", "--audio-format", "vorbis", "--audio-quality", "4",
+                    "--ffmpeg-location", ffmpeg, "--no-playlist", "-o", template.toString(), url),
                     pack.timeoutSeconds(), workDir);
-            if (!Files.isRegularFile(out)) {
-                throw new IOException("yt-dlp ничего не сохранил (поставьте yt-dlp в PATH сервера "
-                        + "или дайте прямую ссылку на файл)");
+            Path produced = produced(workDir, prefix);
+            if (produced == null) {
+                throw new IOException("yt-dlp ничего не сохранил: " + tail(log));
             }
-            return new Result(out, oggSeconds(out));
+            return toOgg(pack, produced, workDir);
         }
 
         Path raw = workDir.resolve("dl-" + System.nanoTime() + ".bin");
         download(url, raw, pack.timeoutSeconds());
-        if (isOgg(raw)) {
-            return new Result(raw, oggSeconds(raw));
-        }
+        return toOgg(pack, raw, workDir);
+    }
 
-        Path converted = raw.resolveSibling(raw.getFileName() + ".ogg");
-        runOrFail(List.of(MusicTools.ensure(pack, MusicTools.Tool.FFMPEG), "-y", "-i", raw.toString(),
-                "-c:a", "libvorbis", "-q:a", "4", converted.toString()),
+    /** Ссылка это (http/https) или имя локального файла. */
+    static boolean isLink(String value) {
+        if (value == null) return false;
+        String lower = value.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("http://") || lower.startsWith("https://");
+    }
+
+    /** Локальный файл: из music/incoming или абсолютный путь. {@code null} — нет такого. */
+    static Path localFile(MusicPack pack, String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            Path direct = Path.of(value.trim());
+            if (direct.isAbsolute() && Files.isRegularFile(direct)) return direct;
+            Path folder = pack.incomingDir();
+            if (folder == null) return null;
+            Path inside = folder.resolve(value.trim()).normalize();
+            return Files.isRegularFile(inside) ? inside : null;
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
+    /** Что лежит в music/incoming — для подсказок по Tab. */
+    static List<String> incomingNames(MusicPack pack) {
+        List<String> names = new ArrayList<>();
+        Path dir = pack.incomingDir();
+        if (dir == null || !Files.isDirectory(dir)) return names;
+        try (Stream<Path> files = Files.list(dir)) {
+            files.filter(Files::isRegularFile)
+                    .map(path -> path.getFileName().toString())
+                    .sorted()
+                    .forEach(names::add);
+        } catch (IOException error) {
+            return names;
+        }
+        return names;
+    }
+
+    /** Любой аудиофайл → ogg: готовый ogg отдаём как есть, остальное перекодируем. */
+    private static Result toOgg(MusicPack pack, Path source, Path workDir)
+            throws IOException, InterruptedException {
+        if (isOgg(source)) {
+            return new Result(source, oggSeconds(source));
+        }
+        Path converted = workDir.resolve("ogg-" + System.nanoTime() + ".ogg");
+        Path log = runOrFail(List.of(MusicTools.ensure(pack, MusicTools.Tool.FFMPEG), "-y", "-i",
+                source.toString(), "-c:a", "libvorbis", "-q:a", "4", converted.toString()),
                 pack.timeoutSeconds(), workDir);
         if (!Files.isRegularFile(converted)) {
-            throw new IOException("ffmpeg не собрал .ogg (он установлен и в PATH?)");
+            throw new IOException("ffmpeg не собрал ogg: " + tail(log));
         }
         return new Result(converted, oggSeconds(converted));
+    }
+
+    /** Самый свежий файл с нашим префиксом — то, что реально сохранил yt-dlp. */
+    private static Path produced(Path workDir, String prefix) throws IOException {
+        try (Stream<Path> files = Files.list(workDir)) {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> !path.getFileName().toString().endsWith(".txt"))
+                    .filter(path -> path.getFileName().toString().startsWith(prefix))
+                    .max(java.util.Comparator.comparingLong(path -> path.toFile().lastModified()))
+                    .orElse(null);
+        }
     }
 
     /** 📻 YouTube-ссылки: их нельзя скачать обычным запросом. */
@@ -160,7 +228,7 @@ final class MusicImporter {
     }
 
     /** Запустить программу и дождаться её; вывод пишется в файл, чтобы не залипнуть. */
-    private static void runOrFail(List<String> command, int timeoutSeconds, Path workDir)
+    private static Path runOrFail(List<String> command, int timeoutSeconds, Path workDir)
             throws IOException, InterruptedException {
         Path log = Files.createTempFile(workDir, "music-log-", ".txt");
         Process process;
@@ -181,6 +249,7 @@ final class MusicImporter {
         if (code != 0) {
             throw new IOException(command.get(0) + " завершился с кодом " + code + ": " + tail(log));
         }
+        return log;
     }
 
     private static String tail(Path log) {

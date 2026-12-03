@@ -1194,7 +1194,12 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                     }
                     return suggest(titles, args[2]);
                 }
-                return suggest(List.of("\"<ссылка на mp3/ogg или youtube>\""), args[2]);
+                MusicPack pack = plugin.musicPack();
+                List<String> options = pack == null
+                        ? new ArrayList<>()
+                        : new ArrayList<>(MusicImporter.incomingNames(pack));
+                options.add("\"<ссылка на mp3/ogg или youtube>\"");
+                return suggest(options, args[2]);
             }
             return List.of();
         }
@@ -1317,8 +1322,10 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
 
         String title = parts.get(0);
         String url = parts.get(1);
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            sender.sendMessage("§cНужна ссылка http:// или https:// на аудиофайл (mp3, m4a, wav, ogg).");
+        if (!MusicImporter.isLink(url) && MusicImporter.localFile(pack, url) == null) {
+            sender.sendMessage("§cНужна ссылка http(s) или имя файла из §f" + pack.incomingDir());
+            sender.sendMessage("§7Положите туда mp3/ogg/m4a/wav и повторите — например "
+                    + "§f/f8 music \"Название\" \"track.mp3\"");
             return true;
         }
 
@@ -1428,6 +1435,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         sender.sendMessage("§f/f8 music pack §7— пересобрать ресурспак после правок");
         sender.sendMessage("§f/f8 music check §7— есть ли на сервере yt-dlp и ffmpeg");
         sender.sendMessage("§7Ссылка — прямая на mp3/m4a/wav/ogg; YouTube берётся через yt-dlp.");
+        sender.sendMessage("§7Без ссылок: положите файл в §fplugins/f8-plugin/music/incoming§7 "
+                + "и укажите его имя.");
         sender.sendMessage("§7Нужен ffmpeg в PATH сервера, чтобы mp3 стал ogg.");
     }
 

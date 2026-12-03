@@ -37,6 +37,15 @@ class MusicTest {
     }
 
     @Test
+    void ссылкаИлииФайлИзПапки() {
+        assertTrue(MusicImporter.isLink("https://youtu.be/abc"));
+        assertTrue(MusicImporter.isLink("  HTTP://example.com/a.mp3 "));
+        assertFalse(MusicImporter.isLink("track.mp3"));
+        assertFalse(MusicImporter.isLink("C:/music/track.mp3"));
+        assertFalse(MusicImporter.isLink(null));
+    }
+
+    @Test
     void именаИСсылкиПрограммПоСистеме() {
         // yt-dlp: в релизе на каждую систему свой файл.
         assertEquals("yt-dlp.exe", MusicTools.ytdlpAsset("windows", false));
