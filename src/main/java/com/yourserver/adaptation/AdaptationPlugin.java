@@ -229,7 +229,7 @@ public void onEnable() {
                 + "предмет останется только у тех, у кого уже есть", error);
     }
     try {
-        if (cassetteItem != null) cassetteItem.registerSmelting();
+        // Плавки у кассет нет: предмет не должен превращаться в кирпич.
     } catch (Throwable error) {
         getLogger().log(java.util.logging.Level.WARNING, "Кассета: плавка в печке не зарегистрировалась", error);
     }

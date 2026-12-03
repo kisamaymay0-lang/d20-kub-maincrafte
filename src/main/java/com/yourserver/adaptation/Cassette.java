@@ -7,7 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.DyeColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.inventory.FurnaceRecipe;
+
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapelessRecipe;
@@ -67,11 +67,10 @@ final class Cassette {
     static final Material MATERIAL = Material.PAPER;
 
     /**
-     * Материал записанной кассеты. Ванильных рецептов с осколком пластинки нет,
-     * поэтому записанную кассету нельзя случайно потратить в крафте, а печка ловит
-     * её одним рецептом — сколько бы песен в ней ни было.
+     * Материал записанной кассеты. Тот же, что у чистой: снаружи кассета не должна
+     * меняться — ни материалом, ни моделью, ни названием.
      */
-    static final Material RECORDED_MATERIAL = Material.DISC_FRAGMENT_5;
+    static final Material RECORDED_MATERIAL = Material.PAPER;
 
     /** Что нужно в сетке, кроме красителя: незерский кирпич, самородок, бумага, ламинария. */
     private static final List<Material> BASE = List.of(
@@ -401,35 +400,6 @@ final class Cassette {
             // 3. Перекраска готовой кассеты любого цвета.
             add(new NamespacedKey(plugin, "kasseta_paint_" + slug), create(color), List.of(anyCassette, dye));
         }
-    }
-
-    /**
-     * Плавка: любая кассета в печке превращается в обычный незерский кирпич
-     * (предмет, не блок).
-     *
-     * <p>Записанная кассета — отдельный материал, поэтому одного рецепта по материалу
-     * хватает на все записи. Чистые и окрашенные ловятся точными рецептами: у них
-     * материал бумага, и рецепт «на бумагу» превращал бы в кирпич любую бумагу.
-     */
-    void registerSmelting() {
-        ItemStack brick = new ItemStack(Material.NETHER_BRICK);
-
-        NamespacedKey recordedKey = new NamespacedKey(plugin, "kasseta_smelt_recorded");
-        if (Bukkit.getRecipe(recordedKey) != null) Bukkit.removeRecipe(recordedKey);
-        Bukkit.addRecipe(new FurnaceRecipe(recordedKey, brick.clone(),
-                new RecipeChoice.MaterialChoice(RECORDED_MATERIAL), 0.1F, 200));
-
-        addSmelting("kasseta_smelt_plain", create(null), brick);
-        for (DyeColor color : DyeColor.values()) {
-            addSmelting("kasseta_smelt_" + slug(color), create(color), brick);
-        }
-    }
-
-    private void addSmelting(String keyName, ItemStack input, ItemStack result) {
-        NamespacedKey key = new NamespacedKey(plugin, keyName);
-        if (Bukkit.getRecipe(key) != null) Bukkit.removeRecipe(key);
-        Bukkit.addRecipe(new FurnaceRecipe(key, result.clone(),
-                new RecipeChoice.ExactChoice(input), 0.1F, 200));
     }
 
     /**

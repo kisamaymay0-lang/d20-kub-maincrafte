@@ -142,11 +142,10 @@ class CassetteTest {
     }
 
     @Test
-    void записаннаяКассетаДругойМатериал() {
-        assertNotEquals(Cassette.MATERIAL, Cassette.RECORDED_MATERIAL,
-                "печку нельзя ловить рецептом на бумагу: записанная кассета — свой материал");
-        assertEquals(Material.DISC_FRAGMENT_5, Cassette.RECORDED_MATERIAL,
-                "у осколка пластинки нет ванильных рецептов — кассету не потратят в крафте");
+    void записаннаяКассетаОстаётсяБумагой() {
+        assertEquals(Material.PAPER, Cassette.MATERIAL, "чистая кассета — бумага");
+        assertEquals(Cassette.MATERIAL, Cassette.RECORDED_MATERIAL,
+                "записанная кассета не меняет материал: снаружи разницы быть не должно");
     }
 
     @Test

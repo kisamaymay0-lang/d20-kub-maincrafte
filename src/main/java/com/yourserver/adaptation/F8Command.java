@@ -34,6 +34,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     private static final String BLOCK_TITLE = "§8Новые блоки";
     private static final String ITEM_TITLE = "§8Новые предметы";
     private static final String DRINK_TITLE = "§8Напитки";
+    private static final String CASSETTE_TITLE = "§8Кассеты";
     /** Ключи, которые плагин просит у пака: их и проверяем по /f8 sound. */
     static final String[] TEST_SOUND_KEYS = {"f8resurs:pet-talking1", "f8resurs:pet-talking2"};
 
@@ -50,6 +51,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     private final Apvsh apvsh;
 
     private final NamespacedKey menuKey;
+    /** Тексты музыки из settings/music.yml (раздел messages). */
+    private final MusicMessages messages;
 
     public F8Command(
             AdaptationPlugin plugin,
@@ -76,6 +79,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         this.crownPet = crownPet;
         this.apvsh = apvsh;
         this.menuKey = new NamespacedKey(plugin, "f8_menu");
+        this.messages = new MusicMessages(plugin);
     }
 
     @Override
@@ -91,6 +95,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 sender.sendMessage("§cНедостаточно прав.");
                 return true;
             }
+            messages.reload();
             String summary = plugin.reloadPluginSettings();
             sender.sendMessage("§aНастройки f8-plugin перечитаны из settings/*.yml.");
             if (summary != null && !summary.isBlank()) sender.sendMessage(summary);
@@ -145,78 +150,6 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             }
             int removed = petManager.killAll() + (crownPet != null ? crownPet.killAll() : 0);
             sender.sendMessage("§aОчистка завершена: удалено сущностей питомцев — §f" + removed + "§a.");
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("apvsh")) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player && apvsh != null) {
-                giveItem(player, apvsh.createApvshBlockItem());
-                player.sendMessage("§aВы получили блок АПВШ.");
-            }
-            return true;
-        }
-
-        if (args.length > 0 && (args[0].equalsIgnoreCase("shaker") || args[0].equalsIgnoreCase("sheiker"))) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player) {
-                giveItem(player, Shaker.create());
-                player.sendMessage("§aВы получили Шейкер.");
-            }
-            return true;
-        }
-
-        if (args.length > 0 && (args[0].equalsIgnoreCase("hot_water") || args[0].equalsIgnoreCase("hot_water_bottle"))) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player) {
-                giveItem(player, Shaker.createHotWaterBottle());
-                player.sendMessage("§aВы получили Бутылочку горячей воды.");
-            }
-            return true;
-        }
-
-        if (args.length > 0 && (args[0].equalsIgnoreCase("pirate_rum") || args[0].equalsIgnoreCase("rum"))) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player) {
-                giveItem(player, BambooBarrel.createPirateRum());
-                player.sendMessage("§aВы получили Пиратский ром.");
-            }
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("low_sweetie_berry")) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player) {
-                giveItem(player, SweetBerryBlock.createLowSweetieBerry());
-                player.sendMessage("§aВы получили Помятые сладкие ягоды.");
-            }
-            return true;
-        }
-
-        if (args.length > 0 && args[0].equalsIgnoreCase("hard_sweetie_berry")) {
-            if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cНедостаточно прав.");
-                return true;
-            }
-            if (sender instanceof Player player) {
-                giveItem(player, SweetBerryBlock.createHardSweetieBerry());
-                player.sendMessage("§aВы получили Продавленные сладкие ягоды.");
-            }
             return true;
         }
 
@@ -519,6 +452,31 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         player.openInventory(inventory);
     }
 
+    /** Вкладка предметов → кассеты: все чистые кассеты, включая окрашенные. */
+    private void openCassetteMenu(Player player) {
+        Inventory inventory = Bukkit.createInventory(null, 54, CASSETTE_TITLE);
+        fill(inventory);
+
+        List<ItemStack> cassettes = new ArrayList<>();
+        cassettes.add(Cassette.create(null));
+        for (org.bukkit.DyeColor color : org.bukkit.DyeColor.values()) {
+            cassettes.add(Cassette.create(color));
+        }
+
+        int[] slots = {
+                10, 11, 12, 13, 14, 15, 16,
+                19, 20, 21, 22, 23, 24, 25,
+                28, 29, 30
+        };
+        for (int i = 0; i < cassettes.size() && i < slots.length; i++) {
+            inventory.setItem(slots[i], cassettes.get(i));
+        }
+
+        inventory.setItem(49, createMenuItem(Material.ARROW, "§7Назад",
+                Collections.emptyList(), "back_items"));
+        player.openInventory(inventory);
+    }
+
     private void openItemMenu(Player player) {
         Inventory inventory = Bukkit.createInventory(null, 54, ITEM_TITLE);
         fill(inventory);
@@ -532,11 +490,17 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             String id = ITEM_CATALOG.get(i);
             inventory.setItem(slots[i], createTaggedItem(catalogItem(id), id));
         }
-        inventory.setItem(47, createMenuItem(
+        inventory.setItem(45, createMenuItem(
                 Material.POTION,
                 "§bНапитки",
                 List.of("§7Все напитки плагина"),
                 "drinks"
+        ));
+        inventory.setItem(47, createMenuItem(
+                Material.PAPER,
+                "§dКассеты",
+                List.of("§7Все чистые кассеты — по одной на цвет"),
+                "cassettes"
         ));
         inventory.setItem(49, createMenuItem(Material.ARROW, "§7Назад", Collections.emptyList(), "back"));
         player.openInventory(inventory);
@@ -878,7 +842,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 && !title.equals(ENCHANT_TITLE)
                 && !title.equals(BLOCK_TITLE)
                 && !title.equals(ITEM_TITLE)
-                && !title.equals(DRINK_TITLE)) {
+                && !title.equals(DRINK_TITLE)
+                && !title.equals(CASSETTE_TITLE)) {
             return;
         }
 
@@ -894,6 +859,28 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         }
 
         ItemStack clicked = event.getCurrentItem();
+
+        // Кассеты выдаются как есть — это настоящие предметы, а не кнопки меню.
+        if (title.equals(CASSETTE_TITLE)) {
+            if (!player.hasPermission("f8.admin")) return;
+            if (clicked != null && Cassette.is(clicked)) {
+                Inventory source = event.getView().getTopInventory();
+                ItemStack cassette = clicked.clone();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && player.hasPermission("f8.admin")
+                            && player.getOpenInventory().getTopInventory() == source) {
+                        giveItem(player, cassette);
+                        player.closeInventory();
+                    }
+                });
+                return;
+            }
+            if ("back_items".equals(getId(clicked))) {
+                openItemMenu(player);
+            }
+            return;
+        }
+
         String id = getId(clicked);
 
         if (id == null) {
@@ -931,6 +918,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             case "items" -> openItemMenu(player);
 
             case "drinks" -> openDrinkMenu(player);
+
+            case "cassettes" -> openCassetteMenu(player);
 
             case "back_items" -> openItemMenu(player);
 
@@ -1243,9 +1232,12 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     }
 
     /** Что вообще умеет /f8 — для подсказок и для /f8 без аргументов. */
+    /**
+     * Подкоманды /f8. Предметы выдаются только через меню, поэтому отдельных
+     * команд вида /f8 hot_water больше нет.
+     */
     private static final List<String> SUBCOMMANDS = List.of(
-            "reload", "config", "rp", "sound", "music", "drinks", "drunk", "pet", "pets", "apvsh",
-            "shaker", "hot_water", "pirate_rum", "low_sweetie_berry", "hard_sweetie_berry");
+            "reload", "config", "rp", "sound", "music", "drinks", "drunk", "pet", "pets");
 
     /**
      * /f8 music — своя музыка на пластинках.
@@ -1261,7 +1253,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         MusicSongs songs = plugin.musicSongs();
         MusicPack pack = plugin.musicPack();
         if (songs == null || pack == null) {
-            sender.sendMessage("§cМузыка не подключена: нет settings/music.yml.");
+            sender.sendMessage(messages.text("no-config"));
             return true;
         }
 
@@ -1284,34 +1276,33 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         if (head.equalsIgnoreCase("check") || head.equalsIgnoreCase("tools")
                 || head.equalsIgnoreCase("pack") || head.equalsIgnoreCase("remove")) {
             if (!sender.hasPermission("f8.admin")) {
-                sender.sendMessage("§cЭто делает администратор. Игрокам: §f/f8 music \"Название\"");
+                sender.sendMessage(messages.text("admin-only"));
                 return true;
             }
         }
 
         if (head.equalsIgnoreCase("check") || head.equalsIgnoreCase("tools")) {
-            sender.sendMessage("§7Проверяю yt-dlp и ffmpeg…");
+            sender.sendMessage(messages.text("check-header"));
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<String> lines = new ArrayList<>();
                 VoiceMusic voice = plugin.voiceMusic();
                 if (voice != null && voice.enabled()) {
-                    lines.add("§aЗвук §7— через §fPlasmo Voice §7(ресурспак не нужен)");
+                    lines.add(messages.text("check-sound-voice"));
                 } else {
-                    lines.add("§eЗвук §7— через §fресурспак §7(Plasmo Voice не подключён), папка: §f"
-                            + pack.folder());
+                    lines.add(messages.text("check-sound-pack", "folder", pack.folder()));
                 }
-                lines.add(MusicTools.report(pack, MusicTools.Tool.YTDLP));
-                lines.add(MusicTools.report(pack, MusicTools.Tool.FFMPEG));
+                lines.add(MusicTools.report(pack, MusicTools.Tool.YTDLP, messages));
+                lines.add(MusicTools.report(pack, MusicTools.Tool.FFMPEG, messages));
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     for (String line : lines) sender.sendMessage(line);
-                    sender.sendMessage("§7Если обе строки зелёные — музыка с YouTube запишется.");
+                    sender.sendMessage(messages.text("check-done"));
                 });
             });
             return true;
         }
 
         if (head.equalsIgnoreCase("pack")) {
-            sender.sendMessage("§7Собираю пак…");
+            sender.sendMessage(messages.text("pack-building"));
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<String> report = pack.rebuild(songs);
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -1325,22 +1316,22 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             String title = parts.size() > 1 ? parts.get(1) : "";
             MusicSongs.Song song = songs.byTitle(title);
             if (song == null) {
-                sender.sendMessage("§cТакого трека нет: §f" + title);
+                sender.sendMessage(messages.text("removed-missing", "name", title));
                 return true;
             }
             songs.remove(song);
-            sender.sendMessage("§aТрек «" + song.title() + "» убран. Пересоберите пак: §f/f8 music pack");
+            sender.sendMessage(messages.text("removed", "name", song.title()));
             return true;
         }
 
         // Дальше — работа с пластинкой в руке: и добавление нового трека, и выбор
         // уже записанного. Доступно игрокам с правом f8.music.
         if (!sender.hasPermission("f8.music")) {
-            sender.sendMessage("§cЗаписывать музыку могут не все: нужно право §ff8.music§c.");
+            sender.sendMessage(messages.text("no-permission"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cЗаписать пластинку может только игрок: она должна быть в руке.");
+            sender.sendMessage(messages.text("only-player"));
             return true;
         }
 
@@ -1350,9 +1341,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         if (parts.size() < 2) {
             MusicSongs.Song existing = songs.byTitle(title);
             if (existing == null) {
-                sender.sendMessage("§cТрека «" + title + "» нет в каталоге.");
-                sender.sendMessage("§7Что уже есть: §f/f8 music list§7. Новый трек: "
-                        + "§f/f8 music \"Название\" \"ссылка\"");
+                sender.sendMessage(messages.text("unknown", "name", title));
+                sender.sendMessage(messages.text("unknown-hint"));
                 return true;
             }
             return applyTrack(player, existing);
@@ -1360,34 +1350,32 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
 
         String url = parts.get(1);
         if (!MusicImporter.isLink(url) && MusicImporter.localFile(pack, url) == null) {
-            sender.sendMessage("§cНужна ссылка http(s) или имя файла из §f" + pack.incomingDir()
-                    + "§c. Либо без ссылки: §f/f8 music \"Название готового трека\"");
+            sender.sendMessage(messages.text("need-source", "folder", pack.incomingDir()));
             return true;
         }
 
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (!CustomDisc.is(hand) && DiscTracks.songKey(hand) == null) {
-            sender.sendMessage("§cВозьмите в руку пластинку — она станет этим треком.");
+            sender.sendMessage(messages.text("need-disc"));
             return true;
         }
 
         // Такой трек уже есть — второй раз не качаем, просто выдаём его.
         MusicSongs.Song same = songs.byTitle(title);
         if (same != null) {
-            player.sendMessage("§7Такой трек на сервере уже есть — беру его.");
+            player.sendMessage(messages.text("already-exists"));
             return applyTrack(player, same);
         }
 
         if (songs.size() >= pack.maxTracks()) {
-            player.sendMessage("§cКаталог заполнен: " + songs.size() + " из " + pack.maxTracks()
-                    + " треков.");
-            player.sendMessage("§7Возьмите готовый: §f/f8 music list§7, либо попросите админа "
-                    + "убрать лишнее: §f/f8 music remove \"Название\"");
+            player.sendMessage(messages.text("catalog-full",
+                    "count", songs.size(), "max", pack.maxTracks()));
+            player.sendMessage(messages.text("catalog-full-hint"));
             return true;
         }
 
         if (!musicBusy.add(player.getUniqueId())) {
-            player.sendMessage("§7Ваш предыдущий трек ещё качается — подождите чуть-чуть.");
+            player.sendMessage(messages.text("busy"));
             return true;
         }
 
@@ -1397,23 +1385,18 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         boolean voiceActive = voice != null && voice.enabled();
         if (!voiceActive && !pack.available()) {
             musicBusy.remove(player.getUniqueId());
-            sender.sendMessage("§cПапка ресурспака не найдена — а Plasmo Voice не подключён, "
-                    + "поэтому музыку некуда положить.");
-            sender.sendMessage("§7Либо поставьте Plasmo Voice и перезапустите сервер "
-                    + "(тогда пак не нужен вообще), либо укажите §fmusic.pack-folder§7 в "
-                    + "§fsettings/music.yml§7.");
-            sender.sendMessage("§7Проверка: §f/f8 music check");
+            sender.sendMessage(messages.text("no-pack"));
+            sender.sendMessage(messages.text("no-pack-hint"));
             return true;
         }
 
         if (pack.autoInstall()
                 && (!MusicTools.ready(pack, MusicTools.Tool.YTDLP)
                 || !MusicTools.ready(pack, MusicTools.Tool.FFMPEG))) {
-            player.sendMessage("§7Первый раз скачиваю yt-dlp и ffmpeg в папку плагина "
-                    + "(~80 МБ) — это займёт пару минут, дальше будет быстро.");
+            player.sendMessage(messages.text("install-warning"));
         }
-        player.sendMessage("§7Качаю «" + title + "»… §8(треков: " + songs.size()
-                + "/" + pack.maxTracks() + ")");
+        player.sendMessage(messages.text("downloading",
+                "name", title, "count", songs.size(), "max", pack.maxTracks()));
         java.nio.file.Path workDir = plugin.getDataFolder().toPath().resolve("music").resolve("tmp");
         MusicImporter.fetchAsync(pack, url, workDir).whenComplete((result, error) ->
                 Bukkit.getScheduler().runTask(plugin, () -> finishImport(player, songs, pack, title, result, error)));
@@ -1423,28 +1406,29 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     /** Каталог сервера общий, поэтому и лимит, и названия видны всем. */
     private void printMusicList(CommandSender sender, MusicSongs songs, MusicPack pack) {
         if (songs.list().isEmpty()) {
-            sender.sendMessage("§7В каталоге пока пусто. Добавить: §f/f8 music \"Название\" \"ссылка\"");
+            sender.sendMessage(messages.text("list-empty"));
             return;
         }
-        sender.sendMessage("§6Музыка сервера §7(" + songs.size() + " из " + pack.maxTracks() + "):");
+        sender.sendMessage(messages.text("list-header",
+                "count", songs.size(), "max", pack.maxTracks()));
         for (MusicSongs.Song song : songs.list()) {
-            sender.sendMessage("§7• §f" + song.title() + " §8— §7" + seconds(song.seconds()));
+            sender.sendMessage(messages.text("list-line",
+                    "name", song.title(), "time", seconds(song.seconds())));
         }
-        sender.sendMessage("§7Взять трек на пластинку в руке: §f/f8 music \"Название\"");
+        sender.sendMessage(messages.text("list-hint"));
     }
 
     /** Переписать пластинку в руке готовым треком каталога. */
     private boolean applyTrack(Player player, MusicSongs.Song song) {
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (!CustomDisc.is(hand) && DiscTracks.songKey(hand) == null) {
-            player.sendMessage("§cВозьмите в руку пластинку — она станет этим треком.");
+            player.sendMessage(messages.text("need-disc"));
             return true;
         }
         player.getInventory().setItemInMainHand(
                 CustomDisc.write(hand, song.id(), song.title(), song.ticks()));
-        player.sendMessage("§aГотово: пластинка в руке — «" + song.title() + "» §7("
-                + seconds(song.seconds()) + "). Её можно ставить в медный блок и записывать "
-                + "на кассету в АПВШ.");
+        player.sendMessage(messages.text("applied",
+                "name", song.title(), "time", seconds(song.seconds())));
         return true;
     }
 
@@ -1453,47 +1437,43 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         musicBusy.remove(player.getUniqueId());
         if (error != null) {
             Throwable cause = error.getCause() == null ? error : error.getCause();
-            player.sendMessage("§cНе получилось: §f" + cause.getMessage());
-            String text = String.valueOf(cause.getMessage());
-            if (text.contains("не удалось запустить")) {
-                player.sendMessage("§7Нужна сама программа: укажите полный путь в "
-                        + "§fsettings/music.yml§7 → §fmusic.ytdlp§7 / §fmusic.ffmpeg§7, "
-                        + "потом перезапустите сервер.");
-                player.sendMessage("§7Либо добавьте её в §fPATH§7 и тоже перезапустите сервер.");
-                player.sendMessage("§7Проверка без перезахода: §f/f8 music check");
+            player.sendMessage(messages.text("error", "error", cause.getMessage()));
+            if (String.valueOf(cause.getMessage()).contains("не удалось запустить")) {
+                player.sendMessage(messages.text("error-program"));
             }
             return;
         }
         if (result == null || !java.nio.file.Files.isRegularFile(result.file())) {
-            player.sendMessage("§cФайл не скачался.");
+            player.sendMessage(messages.text("failed-file"));
             return;
         }
         if (result.seconds() <= 0) {
-            player.sendMessage("§cНе смог прочитать длительность — нужен ogg-файл или рабочий ffmpeg.");
+            player.sendMessage(messages.text("failed-seconds"));
             return;
         }
         if (result.seconds() > pack.maxSeconds()) {
-            player.sendMessage("§cТрек длиннее " + pack.maxSeconds() + " с — такой не берём.");
+            player.sendMessage(messages.text("too-long", "max", pack.maxSeconds()));
             return;
         }
 
         MusicSongs.Song song = songs.add(title, result.file(), result.seconds(), player.getName());
         if (song == null) {
-            player.sendMessage("§cТрек не сохранился, смотрите лог сервера.");
+            player.sendMessage(messages.text("save-failed"));
             return;
         }
 
         applyTrack(player, song);
-        player.sendMessage("§7Треков в каталоге: " + songs.size() + " из " + pack.maxTracks() + ".");
+        player.sendMessage(messages.text("saved",
+                "count", songs.size(), "max", pack.maxTracks()));
 
         VoiceMusic voice = plugin.voiceMusic();
         if (voice != null && voice.enabled()) {
             // Звук идёт кадрами через Plasmo Voice: ни пака, ни пересборки, ни скачивания.
             voice.prepare(song.id());
-            player.sendMessage("§7Трек пойдёт через Plasmo Voice — пак пересобирать не нужно.");
+            player.sendMessage(messages.text("voice"));
             return;
         }
-        player.sendMessage("§7Собираю пак, чтобы музыку услышали все…");
+        player.sendMessage(messages.text("pack-rebuild"));
 
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             List<String> report = pack.rebuild(songs);
@@ -1506,35 +1486,26 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                     for (Player online : Bukkit.getOnlinePlayers()) {
                         online.setResourcePack(url);
                     }
-                    player.sendMessage("§7Пак пересобран и отправлен всем, кто сейчас на сервере.");
+                    player.sendMessage(messages.text("pack-sent"));
                     return;
                 }
                 if (pack.craftengineReload()
                         && Bukkit.getPluginManager().isPluginEnabled("CraftEngine")) {
                     // Пак раздаёт CraftEngine: просим его пересобрать и разослать.
-                    player.sendMessage("§7Пак раздаёт CraftEngine — прошу его пересобрать…");
+                    player.sendMessage(messages.text("ce-reload"));
                     Bukkit.getScheduler().runTask(plugin, () ->
                             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ce reload"));
                     return;
                 }
-                player.sendMessage("§eУкажите §fmusic.pack-url§e в §fsettings/music.yml§e — "
-                        + "иначе игроки не скачают трек. Если пак раздаёт CraftEngine, "
-                        + "поставьте §fmusic.craftengine-reload: true§e и путь к его папке "
-                        + "в §fpack-folder§e.");
+                player.sendMessage(messages.text("pack-url-missing"));
             });
         });
     }
 
     private void sendMusicHelp(CommandSender sender) {
-        sender.sendMessage("§6Музыка на пластинках");
-        sender.sendMessage("§f/f8 music list §7— что уже есть в каталоге сервера");
-        sender.sendMessage("§f/f8 music \"название готового трека\" §7— взять его на пластинку в руке");
-        sender.sendMessage("§f/f8 music \"название\" \"ссылка\" §7— добавить новый трек и получить его");
-        sender.sendMessage("§7Ссылка: YouTube, Google Диск, Яндекс.Диск, Dropbox или прямой файл.");
-        sender.sendMessage("§7Или файл из §fplugins/f8-plugin/music/incoming§7 — просто его имя.");
+        for (String line : messages.help()) sender.sendMessage(line);
         if (sender.hasPermission("f8.admin")) {
-            sender.sendMessage("§8/f8 music remove \"название\"§7 убрать, §8/f8 music pack§7 "
-                    + "пересобрать пак, §8/f8 music check§7 проверить программы");
+            for (String line : messages.helpAdmin()) sender.sendMessage(line);
         }
     }
 
