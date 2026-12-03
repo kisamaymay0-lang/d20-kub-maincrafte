@@ -1273,8 +1273,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             sender.sendMessage("§7Проверяю yt-dlp и ffmpeg…");
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<String> lines = new ArrayList<>();
-                lines.add(toolVersion(pack.ytdlp(), "--version", "yt-dlp"));
-                lines.add(toolVersion(pack.ffmpeg(), "-version", "ffmpeg"));
+                lines.add(MusicTools.report(pack, MusicTools.Tool.YTDLP));
+                lines.add(MusicTools.report(pack, MusicTools.Tool.FFMPEG));
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     for (String line : lines) sender.sendMessage(line);
                     sender.sendMessage("§7Если обе строки зелёные — музыка с YouTube запишется.");
@@ -1412,32 +1412,6 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                         + "в §fpack-folder§e.");
             });
         });
-    }
-
-    /** Запустить программу и вернуть строку отчёта: версия или «не запускается». */
-    private static String toolVersion(String program, String flag, String label) {
-        try {
-            Process process = new ProcessBuilder(program, flag).redirectErrorStream(true).start();
-            String output;
-            try (java.io.InputStream stream = process.getInputStream()) {
-                output = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            }
-            boolean done = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS);
-            if (!done) {
-                process.destroyForcibly();
-                return "§c" + label + " §7не ответил за 20 с (§f" + program + "§7)";
-            }
-            if (process.exitValue() != 0) {
-                return "§c" + label + " §7завершился с кодом §f" + process.exitValue()
-                        + "§7 (§f" + program + "§7)";
-            }
-            String first = output.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
-            return "§a" + label + " §7— " + (first.isEmpty() ? "работает" : "§f" + first.trim())
-                    + " §8(" + program + ")";
-        } catch (Exception error) {
-            return "§c" + label + " не запускается: §f" + error.getMessage()
-                    + " §8(" + program + ")";
-        }
     }
 
     private void sendMusicHelp(CommandSender sender) {

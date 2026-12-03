@@ -50,6 +50,8 @@ final class MusicPack {
     private int timeoutSeconds = 120;
     /** После импорта просить CraftEngine пересобрать пак (он его и раздаёт). */
     private boolean craftengineReload = true;
+    /** Скачивать yt-dlp и ffmpeg в папку плагина, если их нет на сервере. */
+    private boolean autoInstall = true;
 
     MusicPack(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -70,6 +72,7 @@ final class MusicPack {
         maxSeconds = Math.max(10, config.getInt("music.max-seconds", 900));
         timeoutSeconds = Math.max(10, config.getInt("music.timeout-seconds", 120));
         craftengineReload = config.getBoolean("music.craftengine-reload", true);
+        autoInstall = config.getBoolean("music.auto-install", true);
 
         Path root = serverRoot();
         folder = folderName == null || folderName.isBlank() ? null : root.resolve(folderName).normalize();
@@ -109,6 +112,20 @@ final class MusicPack {
 
     int timeoutSeconds() {
         return timeoutSeconds;
+    }
+
+    boolean autoInstall() {
+        return autoInstall;
+    }
+
+    /**
+     * Куда плагин складывает скачанные программы. Внутри папки плагина — значит
+     * при переносе сервера ничего не теряется и не настраивается заново.
+     */
+    Path binDir() {
+        File data = plugin.getDataFolder();
+        return (data == null ? new File("music/bin") : new File(data, "music/bin"))
+                .toPath().toAbsolutePath().normalize();
     }
 
     /**

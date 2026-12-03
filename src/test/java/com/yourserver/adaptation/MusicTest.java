@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,6 +34,27 @@ class MusicTest {
         assertTrue(MusicSongs.slug("Очень длинное название трека для проверки обрезки").length() <= 32);
         assertEquals("schuka", MusicSongs.slug("Щука"));
         assertEquals("yolka", MusicSongs.slug("Ёлка"));
+    }
+
+    @Test
+    void именаИСсылкиПрограммПоСистеме() {
+        // yt-dlp: в релизе на каждую систему свой файл.
+        assertEquals("yt-dlp.exe", MusicTools.ytdlpAsset("windows", false));
+        assertEquals("yt-dlp_arm64.exe", MusicTools.ytdlpAsset("windows", true));
+        assertEquals("yt-dlp_linux", MusicTools.ytdlpAsset("linux", false));
+        assertEquals("yt-dlp_linux_aarch64", MusicTools.ytdlpAsset("linux", true));
+        assertEquals("yt-dlp_macos", MusicTools.ytdlpAsset("mac", false));
+
+        // ffmpeg: у BtbN для Windows архив, для Linux tar.xz, для mac готового нет.
+        assertTrue(MusicTools.ffmpegUrl("windows", false).endsWith("ffmpeg-master-latest-win64-gpl.zip"));
+        assertTrue(MusicTools.ffmpegUrl("linux", true).endsWith("ffmpeg-master-latest-linuxarm64-gpl.tar.xz"));
+        assertNull(MusicTools.ffmpegUrl("mac", false));
+
+        assertEquals("windows", MusicTools.family("Windows 11"));
+        assertEquals("linux", MusicTools.family("Linux"));
+        assertEquals("mac", MusicTools.family("Mac OS X"));
+        assertEquals("ffmpeg.exe", MusicTools.localName(MusicTools.Tool.FFMPEG, "windows"));
+        assertEquals("yt-dlp", MusicTools.localName(MusicTools.Tool.YTDLP, "linux"));
     }
 
     @Test

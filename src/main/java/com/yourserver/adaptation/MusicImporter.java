@@ -50,8 +50,13 @@ final class MusicImporter {
         Files.createDirectories(workDir);
         if (isYoutube(url)) {
             Path out = workDir.resolve("yt-" + System.nanoTime() + ".ogg");
-            runOrFail(List.of(pack.ytdlp(), "-x", "--audio-format", "vorbis", "--audio-quality", "4",
-                    "--no-playlist", "-o", out.toString(), url), pack.timeoutSeconds(), workDir);
+            // Обе программы нужны сразу: yt-dlp качает, ffmpeg перекодирует дорожку
+            // в vorbis. Путь к ffmpeg отдаём yt-dlp явно — иначе он искал бы его в PATH.
+            String ytdlp = MusicTools.ensure(pack, MusicTools.Tool.YTDLP);
+            String ffmpeg = MusicTools.ensure(pack, MusicTools.Tool.FFMPEG);
+            runOrFail(List.of(ytdlp, "-x", "--audio-format", "vorbis", "--audio-quality", "4",
+                    "--ffmpeg-location", ffmpeg, "--no-playlist", "-o", out.toString(), url),
+                    pack.timeoutSeconds(), workDir);
             if (!Files.isRegularFile(out)) {
                 throw new IOException("yt-dlp ничего не сохранил (поставьте yt-dlp в PATH сервера "
                         + "или дайте прямую ссылку на файл)");
@@ -66,7 +71,7 @@ final class MusicImporter {
         }
 
         Path converted = raw.resolveSibling(raw.getFileName() + ".ogg");
-        runOrFail(List.of(pack.ffmpeg(), "-y", "-i", raw.toString(),
+        runOrFail(List.of(MusicTools.ensure(pack, MusicTools.Tool.FFMPEG), "-y", "-i", raw.toString(),
                 "-c:a", "libvorbis", "-q:a", "4", converted.toString()),
                 pack.timeoutSeconds(), workDir);
         if (!Files.isRegularFile(converted)) {
