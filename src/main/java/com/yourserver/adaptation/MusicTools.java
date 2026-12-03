@@ -194,7 +194,7 @@ final class MusicTools {
         target.toFile().setExecutable(true);
     }
 
-    /** Достать из архива ровно один файл: {@code */bin/ffmpeg[.exe]}. */
+    /** Достать из архива ровно один файл: ffmpeg из подпапки bin (`.exe` на Windows). */
     private static void unzip(Path target, Path archive) throws IOException {
         boolean windows = target.getFileName().toString().endsWith(".exe");
         try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(archive))) {
