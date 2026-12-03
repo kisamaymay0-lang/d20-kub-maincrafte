@@ -52,6 +52,8 @@ final class MusicPack {
     private boolean craftengineReload = true;
     /** Скачивать yt-dlp и ffmpeg в папку плагина, если их нет на сервере. */
     private boolean autoInstall = true;
+    /** Сколько своих треков сервер держит всего: пак растёт вместе с каталогом. */
+    private int maxTracks = 50;
 
     MusicPack(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -73,6 +75,7 @@ final class MusicPack {
         timeoutSeconds = Math.max(10, config.getInt("music.timeout-seconds", 120));
         craftengineReload = config.getBoolean("music.craftengine-reload", true);
         autoInstall = config.getBoolean("music.auto-install", true);
+        maxTracks = Math.max(1, config.getInt("music.max-tracks", 50));
 
         Path root = serverRoot();
         folder = folderName == null || folderName.isBlank() ? null : root.resolve(folderName).normalize();
@@ -116,6 +119,11 @@ final class MusicPack {
 
     boolean autoInstall() {
         return autoInstall;
+    }
+
+    /** Лимит каталога: 50 треков по ~3 МБ — это уже ~150 МБ пака. */
+    int maxTracks() {
+        return maxTracks;
     }
 
     /**

@@ -37,6 +37,23 @@ class MusicTest {
     }
 
     @Test
+    void прямыеСсылкиИзОблаков() {
+        // Google Диск и Dropbox по обычной ссылке отдают страницу — переводим в скачиваемую.
+        assertEquals("https://drive.usercontent.google.com/download?id=ABC123&export=download&confirm=t",
+                MusicImporter.directLink("https://drive.google.com/file/d/ABC123/view?usp=sharing"));
+        assertEquals("https://drive.usercontent.google.com/download?id=XYZ&export=download&confirm=t",
+                MusicImporter.directLink("https://drive.google.com/open?id=XYZ"));
+        assertEquals("https://www.dropbox.com/s/abc/track.mp3?dl=1",
+                MusicImporter.directLink("https://www.dropbox.com/s/abc/track.mp3?dl=0"));
+        assertEquals("https://example.com/a.mp3",
+                MusicImporter.directLink("https://example.com/a.mp3"));
+
+        assertTrue(MusicImporter.isYandex("https://disk.yandex.ru/d/abc"));
+        assertTrue(MusicImporter.isYandex("https://yadi.sk/d/abc"));
+        assertFalse(MusicImporter.isYandex("https://example.com/a.mp3"));
+    }
+
+    @Test
     void ссылкаИлииФайлИзПапки() {
         assertTrue(MusicImporter.isLink("https://youtu.be/abc"));
         assertTrue(MusicImporter.isLink("  HTTP://example.com/a.mp3 "));

@@ -60,6 +60,17 @@ final class MusicImporter {
             return toOgg(pack, source, workDir);
         }
 
+        // Яндекс.Диск отдаёт файл только через свой API: по ссылке на страницу
+        // приходит HTML, поэтому сначала спрашиваем прямой адрес.
+        if (isYandex(url)) {
+            String href = yandexHref(url);
+            if (href == null) {
+                throw new IOException("Яндекс.Диск не отдал файл — проверьте, что у ссылки доступ «по ссылке»");
+            }
+            url = href;
+        }
+        url = directLink(url);
+
         if (isYoutube(url)) {
             String ytdlp = MusicTools.ensure(pack, MusicTools.Tool.YTDLP);
             String ffmpeg = MusicTools.ensure(pack, MusicTools.Tool.FFMPEG);
@@ -81,6 +92,74 @@ final class MusicImporter {
         Path raw = workDir.resolve("dl-" + System.nanoTime() + ".bin");
         download(url, raw, pack.timeoutSeconds());
         return toOgg(pack, raw, workDir);
+    }
+
+    /**
+     * Ссылка → прямая ссылка на файл. Google Диск и Dropbox по «обычной» ссылке
+     * отдают страницу, а не файл, поэтому их адреса переводим в скачиваемые.
+     */
+    static String directLink(String url) {
+        if (url == null) return null;
+        String trimmed = url.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+
+        if (lower.contains("drive.google.com") || lower.contains("docs.google.com")) {
+            String id = driveId(trimmed);
+            return id == null ? trimmed
+                    : "https://drive.usercontent.google.com/download?id=" + id
+                    + "&export=download&confirm=t";
+        }
+
+        if (lower.contains("dropbox.com")) {
+            if (lower.contains("dl=0")) return trimmed.replace("dl=0", "dl=1");
+            return lower.contains("?") ? trimmed + "&dl=1" : trimmed + "?dl=1";
+        }
+
+        return trimmed;
+    }
+
+    /** Номер файла из ссылки Google Диска: /file/d/<id>/… или ?id=<id>. */
+    private static String driveId(String url) {
+        int file = url.indexOf("/file/d/");
+        if (file >= 0) {
+            int start = file + "/file/d/".length();
+            int end = url.indexOf('/', start);
+            return end > start ? url.substring(start, end) : url.substring(start);
+        }
+        int idParam = url.indexOf("id=");
+        if (idParam >= 0) {
+            int start = idParam + 3;
+            int end = url.indexOf('&', start);
+            return end > start ? url.substring(start, end) : url.substring(start);
+        }
+        return null;
+    }
+
+    /** Яндекс.Диск: и старый yadi.sk, и новый disk.yandex.*. */
+    static boolean isYandex(String url) {
+        String lower = url == null ? "" : url.toLowerCase(Locale.ROOT);
+        return lower.contains("disk.yandex") || lower.contains("yadi.sk");
+    }
+
+    /** Публичная ссылка Яндекс.Диска → прямой адрес файла (API отдаёт JSON с href). */
+    private static String yandexHref(String url) throws IOException, InterruptedException {
+        String api = "https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key="
+                + java.net.URLEncoder.encode(url.trim(), StandardCharsets.UTF_8);
+        HttpClient client = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.ALWAYS)
+                .connectTimeout(Duration.ofSeconds(15))
+                .build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(api))
+                .timeout(Duration.ofSeconds(30))
+                .header("User-Agent", "f8-plugin music")
+                .GET()
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() / 100 != 2) return null;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\"href\"\\s*:\\s*\"([^\"]+)\"")
+                .matcher(response.body());
+        return matcher.find() ? matcher.group(1).replace("\\/", "/") : null;
     }
 
     /** Ссылка это (http/https) или имя локального файла. */
@@ -167,6 +246,22 @@ final class MusicImporter {
         HttpResponse<Path> response = client.send(request, HttpResponse.BodyHandlers.ofFile(target));
         if (response.statusCode() / 100 != 2) {
             throw new IOException("ссылка ответила HTTP " + response.statusCode());
+        }
+        if (looksLikePage(target)) {
+            Files.deleteIfExists(target);
+            throw new IOException("по ссылке пришла страница, а не файл — нужна ссылка «скачать» "
+                    + "(Google Диск и Яндекс.Диск подходят, если у файла доступ «по ссылке»)");
+        }
+    }
+
+    /** Вместо аудио скачалась страница: HTML или JSON. */
+    private static boolean looksLikePage(Path file) {
+        try (java.io.InputStream stream = Files.newInputStream(file)) {
+            byte[] head = stream.readNBytes(256);
+            String text = new String(head, StandardCharsets.UTF_8).trim().toLowerCase(Locale.ROOT);
+            return text.startsWith("<!doctype") || text.startsWith("<html") || text.startsWith("{");
+        } catch (IOException error) {
+            return false;
         }
     }
 

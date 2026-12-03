@@ -111,6 +111,11 @@ final class MusicSongs {
         return List.copyOf(songs.values());
     }
 
+    /** Сколько треков в каталоге — по нему работает лимит сервера. */
+    int size() {
+        return songs.size();
+    }
+
     List<Song> list() {
         return new ArrayList<>(songs.values());
     }
