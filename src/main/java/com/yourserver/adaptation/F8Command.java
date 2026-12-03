@@ -1183,7 +1183,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         String head = args[0].toLowerCase(java.util.Locale.ROOT);
         if (head.equals("music")) {
             if (args.length == 2) {
-                return suggest(List.of("\"<название>\"", "list", "pack", "remove", "help"), args[1]);
+                return suggest(List.of("\"<название>\"", "list", "pack", "remove", "check", "help"), args[1]);
             }
             if (args.length == 3) {
                 if (args[1].equalsIgnoreCase("remove")) {
@@ -1269,6 +1269,20 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
 
+        if (head.equalsIgnoreCase("check") || head.equalsIgnoreCase("tools")) {
+            sender.sendMessage("§7Проверяю yt-dlp и ffmpeg…");
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                List<String> lines = new ArrayList<>();
+                lines.add(toolVersion(pack.ytdlp(), "--version", "yt-dlp"));
+                lines.add(toolVersion(pack.ffmpeg(), "-version", "ffmpeg"));
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    for (String line : lines) sender.sendMessage(line);
+                    sender.sendMessage("§7Если обе строки зелёные — музыка с YouTube запишется.");
+                });
+            });
+            return true;
+        }
+
         if (head.equalsIgnoreCase("pack")) {
             sender.sendMessage("§7Собираю пак…");
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
@@ -1332,6 +1346,14 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         if (error != null) {
             Throwable cause = error.getCause() == null ? error : error.getCause();
             player.sendMessage("§cНе получилось: §f" + cause.getMessage());
+            String text = String.valueOf(cause.getMessage());
+            if (text.contains("не удалось запустить")) {
+                player.sendMessage("§7Нужна сама программа: укажите полный путь в "
+                        + "§fsettings/music.yml§7 → §fmusic.ytdlp§7 / §fmusic.ffmpeg§7, "
+                        + "потом перезапустите сервер.");
+                player.sendMessage("§7Либо добавьте её в §fPATH§7 и тоже перезапустите сервер.");
+                player.sendMessage("§7Проверка без перезахода: §f/f8 music check");
+            }
             return;
         }
         if (result == null || !java.nio.file.Files.isRegularFile(result.file())) {
@@ -1392,12 +1414,39 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         });
     }
 
+    /** Запустить программу и вернуть строку отчёта: версия или «не запускается». */
+    private static String toolVersion(String program, String flag, String label) {
+        try {
+            Process process = new ProcessBuilder(program, flag).redirectErrorStream(true).start();
+            String output;
+            try (java.io.InputStream stream = process.getInputStream()) {
+                output = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            boolean done = process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS);
+            if (!done) {
+                process.destroyForcibly();
+                return "§c" + label + " §7не ответил за 20 с (§f" + program + "§7)";
+            }
+            if (process.exitValue() != 0) {
+                return "§c" + label + " §7завершился с кодом §f" + process.exitValue()
+                        + "§7 (§f" + program + "§7)";
+            }
+            String first = output.lines().filter(line -> !line.isBlank()).findFirst().orElse("");
+            return "§a" + label + " §7— " + (first.isEmpty() ? "работает" : "§f" + first.trim())
+                    + " §8(" + program + ")";
+        } catch (Exception error) {
+            return "§c" + label + " не запускается: §f" + error.getMessage()
+                    + " §8(" + program + ")";
+        }
+    }
+
     private void sendMusicHelp(CommandSender sender) {
         sender.sendMessage("§6Своя музыка на пластинках");
         sender.sendMessage("§f/f8 music \"название\" \"ссылка\" §7— переписать пластинку в руке");
         sender.sendMessage("§f/f8 music list §7— что уже добавлено");
         sender.sendMessage("§f/f8 music remove \"название\" §7— убрать трек");
         sender.sendMessage("§f/f8 music pack §7— пересобрать ресурспак после правок");
+        sender.sendMessage("§f/f8 music check §7— есть ли на сервере yt-dlp и ffmpeg");
         sender.sendMessage("§7Ссылка — прямая на mp3/m4a/wav/ogg; YouTube берётся через yt-dlp.");
         sender.sendMessage("§7Нужен ffmpeg в PATH сервера, чтобы mp3 стал ogg.");
     }
