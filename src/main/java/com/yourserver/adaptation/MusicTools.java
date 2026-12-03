@@ -163,13 +163,13 @@ final class MusicTools {
     }
 
     /** Строка отчёта для {@code /f8 music check}: версия и откуда взялась. */
-    static String report(MusicPack pack, Tool tool, MusicMessages messages) {
+    static String report(MusicPack pack, Tool tool) {
         try {
             String command = ensure(pack, tool);
-            return messages.text("tool-ok", "tool", tool.baseName,
-                    "version", version(tool, command), "path", command);
+            return "§a" + tool.baseName + " §7— §f" + version(tool, command)
+                    + " §8(" + command + ")";
         } catch (Exception error) {
-            return messages.text("tool-fail", "tool", tool.baseName, "error", error.getMessage());
+            return "§c" + tool.baseName + " §7— §f" + error.getMessage();
         }
     }
 

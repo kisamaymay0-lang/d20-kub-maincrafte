@@ -57,18 +57,13 @@ final class MusicPack {
     /** Куда играть свою музыку: auto — через Plasmo Voice, если он есть. */
     private String backend = "auto";
 
-    /** Тексты отчёта из settings/music.yml → messages. */
-    private final MusicMessages messages;
-
     MusicPack(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.messages = new MusicMessages(plugin);
         reload();
     }
 
     /** Перечитать settings/music.yml (после /f8 reload тоже). */
     void reload() {
-        messages.reload();
         File file = Layout.settings(plugin, "music.yml").toFile();
         YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
         String folderName = config.getString("music.pack-folder", "resourcepack");
@@ -203,8 +198,8 @@ final class MusicPack {
     List<String> rebuild(MusicSongs songs) {
         List<String> report = new ArrayList<>();
         if (!available()) {
-            report.add(messages.text("pack-no-folder", "folder", folder == null ? "?" : folder));
-            report.add(messages.text("pack-no-folder-hint"));
+            report.add("§cПапка пака не найдена: §f" + (folder == null ? "?" : folder));
+            report.add("§7Укажите её в §fsettings/music.yml§7 → §fmusic.pack-folder");
             return report;
         }
 
@@ -212,8 +207,7 @@ final class MusicPack {
         try {
             Files.createDirectories(soundsDir);
         } catch (IOException error) {
-            report.add(messages.text("pack-mkdir-failed",
-                    "path", soundsDir, "error", error.getMessage()));
+            report.add("§cНе удалось создать " + soundsDir + ": " + error.getMessage());
             return report;
         }
 
@@ -226,8 +220,7 @@ final class MusicPack {
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 copied++;
             } catch (IOException error) {
-                report.add(messages.text("pack-copy-failed",
-                        "id", song.id(), "error", error.getMessage()));
+                report.add("§c" + song.id() + ".ogg не скопировался: " + error.getMessage());
             }
         }
 
@@ -240,33 +233,33 @@ final class MusicPack {
                 if (songs.byId(id) == null) Files.deleteIfExists(path);
             }
         } catch (IOException error) {
-            report.add(messages.text("pack-orphan-failed", "error", error.getMessage()));
+            report.add("§7Старые звуки не убрались: " + error.getMessage());
         }
 
         try {
             writeSoundsJson(all);
         } catch (IOException error) {
-            report.add(messages.text("pack-sounds-failed", "error", error.getMessage()));
+            report.add("§c sounds.json не записался: " + error.getMessage());
             return report;
         }
 
         if (zip == null) {
-            report.add(messages.text("pack-no-zip"));
+            report.add("§7Свой архив не собирается: §fmusic.pack-zip§7 пуст — "
+                    + "пак отдаёт CraftEngine или ваш хостинг.");
             return report;
         }
         try {
             zipFolder();
-            report.add(messages.text("pack-rebuilt",
-                    "file", zip.getFileName(), "count", copied));
-            report.add(messages.text("pack-sha1", "hash", sha1()));
+            report.add("§aПак пересобран: §f" + zip.getFileName() + "§a, треков — §f" + copied);
+            report.add("§7SHA-1: §f" + sha1());
             if (url().isEmpty()) {
-                report.add(messages.text("pack-url-empty"));
-                report.add(messages.text("pack-url-empty-hint"));
+                report.add("§eАдрес пака не задан: §fsettings/music.yml§7 → §fmusic.pack-url");
+                report.add("§7Пока его нет, игроки не получат новую музыку автоматически.");
             } else {
-                report.add(messages.text("pack-url-ready", "url", url()));
+                report.add("§7Игроки получат его по адресу §f" + url());
             }
         } catch (IOException error) {
-            report.add(messages.text("pack-zip-failed", "error", error.getMessage()));
+            report.add("§cАрхив не собрался: " + error.getMessage());
         }
         return report;
     }
