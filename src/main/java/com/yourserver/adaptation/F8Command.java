@@ -1333,6 +1333,12 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
 
+        if (pack.autoInstall()
+                && (!MusicTools.ready(pack, MusicTools.Tool.YTDLP)
+                || !MusicTools.ready(pack, MusicTools.Tool.FFMPEG))) {
+            player.sendMessage("§7Первый раз скачиваю yt-dlp и ffmpeg в папку плагина "
+                    + "(~80 МБ) — это займёт пару минут, дальше будет быстро.");
+        }
         player.sendMessage("§7Качаю «" + title + "»…");
         java.nio.file.Path workDir = plugin.getDataFolder().toPath().resolve("music").resolve("tmp");
         MusicImporter.fetchAsync(pack, url, workDir).whenComplete((result, error) ->

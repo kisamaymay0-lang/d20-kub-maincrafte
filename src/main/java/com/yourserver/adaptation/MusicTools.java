@@ -110,6 +110,15 @@ final class MusicTools {
         }
     }
 
+    /** Программа уже есть и запускается: из конфига или своя копия в папке плагина. */
+    static boolean ready(MusicPack pack, Tool tool) {
+        String configured = tool == Tool.YTDLP ? pack.ytdlp() : pack.ffmpeg();
+        if (usable(tool, configured)) return true;
+        Path binDir = pack.binDir();
+        Path local = binDir == null ? null : binDir.resolve(localName(tool, family()));
+        return local != null && usable(tool, local.toString());
+    }
+
     /**
      * Путь к программе, которую точно можно запустить: конфиг → своя копия →
      * скачивание (если включено). Если ничего не вышло — возвращается значение из
