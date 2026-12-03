@@ -194,7 +194,8 @@ final class MusicPack {
         }
 
         if (zip == null) {
-            report.add("§7Архив не собирался: §fmusic.pack-zip§7 пуст");
+            report.add("§7Свой архив не собирается: §fmusic.pack-zip§7 пуст — "
+                    + "пак отдаёт CraftEngine или ваш хостинг.");
             return report;
         }
         try {
