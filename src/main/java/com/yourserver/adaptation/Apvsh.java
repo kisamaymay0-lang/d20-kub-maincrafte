@@ -100,7 +100,7 @@ public final class Apvsh implements Listener {
     public static boolean isAllowedFilling(ItemStack item) {
         if (item == null) return false;
         // Пластинка в слоте наполнения — будущая песня кассеты из слота бумаги.
-        if (DiscTracks.songKey(item) != null) return true;
+        if (DiscTracks.tokenOf(item) != null) return true;
         return isAllowedFilling(item.getType());
     }
 
@@ -354,12 +354,14 @@ public final class Apvsh implements Listener {
             return false;
         }
 
-        List<Material> discs = new ArrayList<>();
+        List<String> discs = new ArrayList<>();
         for (int slot : FILLING_ORDER) {
             ItemStack filling = inv.getItem(slot);
             if (filling == null || filling.getType() == Material.AIR) continue;
-            if (DiscTracks.songKey(filling) == null) continue;
-            discs.add(filling.getType());
+            // Токен: имя материала ванильной пластинки или #<номер> своей музыки.
+            String token = DiscTracks.tokenOf(filling);
+            if (token == null) continue;
+            discs.add(token);
             if (discs.size() >= Cassette.MAX_TRACKS) break;
         }
         if (discs.isEmpty()) {
@@ -756,7 +758,7 @@ public final class Apvsh implements Listener {
                 }
                 event.setCancelled(true);
 
-                if (DiscTracks.songKey(clicked) != null) {
+                if (DiscTracks.tokenOf(clicked) != null) {
                     // Пластинки раскладываем по одной в свободные слоты: одна пластинка —
                     // одна песня кассеты. Стопкой они записались бы как одна песня.
                     int toAdd = clicked.getAmount();

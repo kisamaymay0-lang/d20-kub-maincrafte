@@ -11,6 +11,10 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
 /**
  * ПКМ записанной кассетой в руке: рука делает замах, а звучащей становится следующая
  * песня. Шифт + ПКМ — то же самое, но в обратном порядке.
@@ -22,7 +26,14 @@ import org.bukkit.inventory.ItemStack;
  */
 final class CassetteListener implements Listener {
 
+    /**
+     * Кулдаун прокрутки. Невидимый и короткий: без него одно зажатие ПКМ
+     * пролистывает сразу несколько песен (клиент шлёт ПКМ пачкой).
+     */
+    private static final long SCROLL_COOLDOWN_MS = 350L;
+
     private final CassetteCatalog catalog;
+    private final Map<UUID, Long> lastScroll = new HashMap<>();
 
     CassetteListener(CassetteCatalog catalog) {
         this.catalog = catalog;
@@ -57,6 +68,13 @@ final class CassetteListener implements Listener {
         if (hand != EquipmentSlot.HAND && Cassette.isRecorded(mainHand)) {
             return;
         }
+
+        long now = System.currentTimeMillis();
+        Long last = lastScroll.get(player.getUniqueId());
+        if (last != null && now - last < SCROLL_COOLDOWN_MS) {
+            return;
+        }
+        lastScroll.put(player.getUniqueId(), now);
 
         ItemStack changed = player.isSneaking()
                 ? Cassette.previous(target)

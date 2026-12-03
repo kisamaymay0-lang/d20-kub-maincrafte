@@ -10,6 +10,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -99,9 +100,8 @@ class CassetteTest {
 
     @Test
     void порядокСтрокВОписанииНеМеняется() {
-        List<Material> tracks = List.of(Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_BLOCKS,
-                Material.MUSIC_DISC_CHIRP);
-        List<Material> stored = Cassette.decodeTracks(Cassette.encodeTracks(tracks));
+        List<String> tracks = List.of("MUSIC_DISC_CAT", "MUSIC_DISC_BLOCKS", "MUSIC_DISC_CHIRP");
+        List<String> stored = Cassette.decodeTracks(Cassette.encodeTracks(tracks));
         for (int i = 0; i < tracks.size(); i++) {
             assertEquals(tracks.get(i), stored.get(i), "строка " + (i + 1) + " остаётся на своём месте");
         }
@@ -109,7 +109,7 @@ class CassetteTest {
 
     @Test
     void песниХранятсяСписком() {
-        List<Material> tracks = List.of(Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_BLOCKS);
+        List<String> tracks = List.of("MUSIC_DISC_CAT", "MUSIC_DISC_BLOCKS");
         String encoded = Cassette.encodeTracks(tracks);
         assertEquals("MUSIC_DISC_CAT,MUSIC_DISC_BLOCKS", encoded);
         assertEquals(tracks, Cassette.decodeTracks(encoded), "порядок песен сохраняется");
@@ -119,8 +119,17 @@ class CassetteTest {
 
     @Test
     void пропавшиеИЧужиеСтрокиПропускаются() {
-        assertEquals(List.of(Material.MUSIC_DISC_CAT, Material.MUSIC_DISC_BLOCKS),
+        assertEquals(List.of("MUSIC_DISC_CAT", "MUSIC_DISC_BLOCKS"),
                 Cassette.decodeTracks("MUSIC_DISC_CAT, ЭТО_НЕ_МАТЕРИАЛ ,MUSIC_DISC_BLOCKS"));
+    }
+
+    @Test
+    void свояМузыкаЖивётВКассетеТокеном() {
+        assertEquals(List.of("#lava", "MUSIC_DISC_CAT"),
+                Cassette.decodeTracks("#lava,MUSIC_DISC_CAT"), "своя песня — токен с решёткой");
+        assertEquals(List.of(), Cassette.decodeTracks("#"), "пустой токен не песня");
+        assertTrue(Cassette.isKnownToken("#lava"));
+        assertFalse(Cassette.isKnownToken("ЭТО_НЕ_МАТЕРИАЛ"));
     }
 
     @Test
@@ -130,6 +139,14 @@ class CassetteTest {
                 "MUSIC_DISC_MALL", "MUSIC_DISC_MELLOHI", "MUSIC_DISC_STAL");
         assertEquals(Cassette.MAX_TRACKS, Cassette.decodeTracks(seven).size());
         assertEquals(5, Cassette.MAX_TRACKS);
+    }
+
+    @Test
+    void записаннаяКассетаДругойМатериал() {
+        assertNotEquals(Cassette.MATERIAL, Cassette.RECORDED_MATERIAL,
+                "печку нельзя ловить рецептом на бумагу: записанная кассета — свой материал");
+        assertEquals(Material.DISC_FRAGMENT_5, Cassette.RECORDED_MATERIAL,
+                "у осколка пластинки нет ванильных рецептов — кассету не потратят в крафте");
     }
 
     @Test

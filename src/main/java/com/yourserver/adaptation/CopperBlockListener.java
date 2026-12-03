@@ -111,6 +111,8 @@ public class CopperBlockListener implements Listener {
 
     /** Каталог записанных кассет: data/kassety.yml (может быть не передан в тестах). */
     private final CassetteCatalog cassetteCatalog;
+    /** Настройки музыки: громкость, радиус и адрес пака (может быть не передан). */
+    private final MusicPack musicPack;
 
     private final Set<Integer> blockedSlots =
             new HashSet<>();
@@ -142,12 +144,18 @@ public class CopperBlockListener implements Listener {
     private BukkitTask powerTask;
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer) {
-        this(plugin, writer, null);
+        this(plugin, writer, null, null);
     }
 
     public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer, CassetteCatalog cassetteCatalog) {
+        this(plugin, writer, cassetteCatalog, null);
+    }
+
+    public CopperBlockListener(JavaPlugin plugin, AsyncTextWriter writer, CassetteCatalog cassetteCatalog,
+                               MusicPack musicPack) {
         this.plugin = plugin;
         this.cassetteCatalog = cassetteCatalog;
+        this.musicPack = musicPack;
 
         this.copperBlockKey =
                 new NamespacedKey(plugin, "copper_block");
@@ -898,7 +906,7 @@ public class CopperBlockListener implements Listener {
      */
     static String playableKey(ItemStack item) {
         if (Cassette.isRecorded(item)) {
-            List<Material> tracks = Cassette.tracks(item);
+            List<String> tracks = Cassette.tracks(item);
             if (tracks.isEmpty()) {
                 return null;
             }
@@ -908,10 +916,10 @@ public class CopperBlockListener implements Listener {
         return song == null ? null : "disc:" + song;
     }
 
-    /** Песня, которая играет сейчас: у кассеты — её текущая песня. */
+    /** Песня, которая играет сейчас: у кассеты — её текущая песня по токену. */
     static DiscTracks.Track trackOf(ItemStack item) {
         if (Cassette.isRecorded(item)) {
-            return DiscTracks.trackOf(Cassette.currentDisc(item));
+            return DiscTracks.resolveToken(Cassette.currentTrack(item));
         }
         return DiscTracks.resolve(item);
     }
@@ -1143,38 +1151,43 @@ public class CopperBlockListener implements Listener {
     }
 
     private void playDiscSound(DiscSession session) {
-        Sound sound = session.track.sound();
         World world = session.loc.getWorld();
+        DiscTracks.Track track = session.track;
 
-        if (sound == null || world == null) {
+        if (world == null || (track.sound() == null && track.eventKey() == null)) {
             return;
         }
 
-        for (Player p : world.getPlayers()) {
-            if (p.getLocation()
-                    .distance(session.loc) <= DISC_RANGE) {
+        float volume = musicPack == null ? 4.0f : (float) musicPack.volume();
+        double range = musicPack == null ? DISC_RANGE : musicPack.range();
 
-                p.playSound(
-                        session.loc,
-                        sound,
-                        SoundCategory.RECORDS,
-                        4.0f,
-                        1.0f
-                );
+        for (Player p : world.getPlayers()) {
+            if (p.getLocation().distance(session.loc) > range) {
+                continue;
+            }
+            if (track.custom()) {
+                // Своя музыка: звук живёт в нашем паке под ключом f8music:music.<номер>.
+                p.playSound(session.loc, track.eventKey(), SoundCategory.RECORDS, volume, 1.0f);
+            } else {
+                p.playSound(session.loc, track.sound(), SoundCategory.RECORDS, volume, 1.0f);
             }
         }
     }
 
     private void stopDiscSound(DiscSession session) {
-        Sound sound = session.track.sound();
         World world = session.loc.getWorld();
+        DiscTracks.Track track = session.track;
 
-        if (sound == null || world == null) {
+        if (world == null) {
             return;
         }
 
         for (Player p : world.getPlayers()) {
-            p.stopSound(sound, SoundCategory.RECORDS);
+            if (track.custom()) {
+                p.stopSound(track.eventKey(), SoundCategory.RECORDS);
+            } else if (track.sound() != null) {
+                p.stopSound(track.sound(), SoundCategory.RECORDS);
+            }
         }
     }
 

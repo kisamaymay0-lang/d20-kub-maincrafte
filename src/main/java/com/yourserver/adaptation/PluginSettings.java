@@ -38,7 +38,8 @@ final class PluginSettings {
             "prefixes.yml",
             "cosmetics.yml",
             "medals.yml",
-            "voice.yml"
+            "voice.yml",
+            "music.yml"
     );
 
     private final JavaPlugin plugin;

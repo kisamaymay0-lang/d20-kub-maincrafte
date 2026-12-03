@@ -24,7 +24,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-public class F8Command implements CommandExecutor, Listener {
+public class F8Command implements CommandExecutor, Listener, org.bukkit.command.TabCompleter {
 
     private static final String MAIN_TITLE = "§8F8";
     private static final String ENCHANT_TITLE = "§8Новые чарки";
@@ -231,6 +231,11 @@ public class F8Command implements CommandExecutor, Listener {
         // /f8 drunk — шкала опьянения: своя или чужая (для админа).
         if (args.length > 0 && args[0].equalsIgnoreCase("drunk")) {
             return drunk(sender, args);
+        }
+
+        // /f8 music "<название>" "<ссылка>" — своя музыка на пластинку в руке.
+        if (args.length > 0 && args[0].equalsIgnoreCase("music")) {
+            return music(sender, args);
         }
 
         if (!(sender instanceof Player player)) {
@@ -1164,6 +1169,251 @@ public class F8Command implements CommandExecutor, Listener {
         } catch (NumberFormatException ex) {
             sender.sendMessage("§cНужно число, clear или ник игрока.");
         }
+    }
+
+    // ===== СВОЯ МУЗЫКА =====
+
+    /** Подсказки к /f8: подкоманды и что писать дальше — вместо «вслепую». */
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length <= 1) {
+            return suggest(SUBCOMMANDS, args.length == 0 ? "" : args[0]);
+        }
+
+        String head = args[0].toLowerCase(java.util.Locale.ROOT);
+        if (head.equals("music")) {
+            if (args.length == 2) {
+                return suggest(List.of("\"<название>\"", "list", "pack", "remove", "help"), args[1]);
+            }
+            if (args.length == 3) {
+                if (args[1].equalsIgnoreCase("remove")) {
+                    List<String> titles = new ArrayList<>();
+                    MusicSongs songs = plugin.musicSongs();
+                    if (songs != null) {
+                        for (MusicSongs.Song song : songs.list()) titles.add("\"" + song.title() + "\"");
+                    }
+                    return suggest(titles, args[2]);
+                }
+                return suggest(List.of("\"<ссылка на mp3/ogg или youtube>\""), args[2]);
+            }
+            return List.of();
+        }
+        if (head.equals("pet")) {
+            return suggest(List.of("1", "2"), args[1]);
+        }
+        if (head.equals("drunk")) {
+            return suggest(List.of("<ник>", "me", "clear"), args[1]);
+        }
+        if (head.equals("pets") && args.length == 2) {
+            return suggest(List.of("kill"), args[1]);
+        }
+        return List.of();
+    }
+
+    /** Оставить только то, что начинается с уже набранного. */
+    private static List<String> suggest(List<String> options, String prefix) {
+        String head = prefix == null ? "" : prefix.toLowerCase(java.util.Locale.ROOT);
+        List<String> result = new ArrayList<>();
+        for (String option : options) {
+            if (option.toLowerCase(java.util.Locale.ROOT).startsWith(head)) result.add(option);
+        }
+        return result;
+    }
+
+    /** Что вообще умеет /f8 — для подсказок и для /f8 без аргументов. */
+    private static final List<String> SUBCOMMANDS = List.of(
+            "reload", "config", "rp", "sound", "music", "drinks", "drunk", "pet", "pets", "apvsh",
+            "shaker", "hot_water", "pirate_rum", "low_sweetie_berry", "hard_sweetie_berry");
+
+    /**
+     * /f8 music — своя музыка на пластинках.
+     *
+     * <ul>
+     *   <li>{@code /f8 music "название" "ссылка"} — переписать пластинку в руке;</li>
+     *   <li>{@code /f8 music list} — что уже добавлено;</li>
+     *   <li>{@code /f8 music remove "название"} — убрать трек;</li>
+     *   <li>{@code /f8 music pack} — пересобрать ресурспак.</li>
+     * </ul>
+     */
+    private boolean music(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("f8.admin")) {
+            sender.sendMessage("§cНедостаточно прав.");
+            return true;
+        }
+        MusicSongs songs = plugin.musicSongs();
+        MusicPack pack = plugin.musicPack();
+        if (songs == null || pack == null) {
+            sender.sendMessage("§cМузыка не подключена: нет settings/music.yml.");
+            return true;
+        }
+
+        String rest = args.length > 1 ? String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)) : "";
+        List<String> parts = splitArguments(rest);
+
+        if (parts.isEmpty() || parts.get(0).equalsIgnoreCase("help")) {
+            sendMusicHelp(sender);
+            return true;
+        }
+
+        String head = parts.get(0);
+        if (head.equalsIgnoreCase("list")) {
+            if (songs.list().isEmpty()) {
+                sender.sendMessage("§7Своих треков пока нет: §f/f8 music \"название\" \"ссылка\"");
+                return true;
+            }
+            sender.sendMessage("§6Своя музыка §7(" + songs.list().size() + "):");
+            for (MusicSongs.Song song : songs.list()) {
+                sender.sendMessage("§7• §f" + song.title() + " §8— §7" + seconds(song.seconds())
+                        + " §8(" + song.token() + ")");
+            }
+            return true;
+        }
+
+        if (head.equalsIgnoreCase("pack")) {
+            sender.sendMessage("§7Собираю пак…");
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                List<String> report = pack.rebuild(songs);
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    for (String line : report) sender.sendMessage(line);
+                });
+            });
+            return true;
+        }
+
+        if (head.equalsIgnoreCase("remove")) {
+            String title = parts.size() > 1 ? parts.get(1) : "";
+            MusicSongs.Song song = songs.byTitle(title);
+            if (song == null) {
+                sender.sendMessage("§cТакого трека нет: §f" + title);
+                return true;
+            }
+            songs.remove(song);
+            sender.sendMessage("§aТрек «" + song.title() + "» убран. Пересоберите пак: §f/f8 music pack");
+            return true;
+        }
+
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("§cЗаписать пластинку может только игрок: она должна быть в руке.");
+            return true;
+        }
+        if (parts.size() < 2) {
+            sendMusicHelp(sender);
+            return true;
+        }
+
+        String title = parts.get(0);
+        String url = parts.get(1);
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            sender.sendMessage("§cНужна ссылка http:// или https:// на аудиофайл (mp3, m4a, wav, ogg).");
+            return true;
+        }
+
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        boolean disc = CustomDisc.is(hand) || DiscTracks.songKey(hand) != null;
+        if (!disc) {
+            sender.sendMessage("§cВозьмите в руку пластинку — она станет вашей музыкой.");
+            return true;
+        }
+        if (!pack.available()) {
+            sender.sendMessage("§cПапка ресурспака не найдена: §fsettings/music.yml§7 → §fmusic.pack-folder");
+            return true;
+        }
+
+        player.sendMessage("§7Качаю «" + title + "»…");
+        java.nio.file.Path workDir = plugin.getDataFolder().toPath().resolve("music").resolve("tmp");
+        MusicImporter.fetchAsync(pack, url, workDir).whenComplete((result, error) ->
+                Bukkit.getScheduler().runTask(plugin, () -> finishImport(player, songs, pack, title, result, error)));
+        return true;
+    }
+
+    /** Догрузка закончилась: сохраняем трек, переписываем пластинку, собираем пак. */
+    private void finishImport(Player player, MusicSongs songs, MusicPack pack, String title,
+                              MusicImporter.Result result, Throwable error) {
+        if (error != null) {
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            player.sendMessage("§cНе получилось: §f" + cause.getMessage());
+            return;
+        }
+        if (result == null || !java.nio.file.Files.isRegularFile(result.file())) {
+            player.sendMessage("§cФайл не скачался.");
+            return;
+        }
+        if (result.seconds() <= 0) {
+            player.sendMessage("§cНе смог прочитать длительность — нужен ogg-файл или рабочий ffmpeg.");
+            return;
+        }
+        if (result.seconds() > pack.maxSeconds()) {
+            player.sendMessage("§cТрек длиннее " + pack.maxSeconds() + " с — такой не берём.");
+            return;
+        }
+
+        MusicSongs.Song song = songs.add(title, result.file(), result.seconds(), player.getName());
+        if (song == null) {
+            player.sendMessage("§cТрек не сохранился, смотрите лог сервера.");
+            return;
+        }
+
+        ItemStack hand = player.getInventory().getItemInMainHand();
+        if (CustomDisc.is(hand) || DiscTracks.songKey(hand) != null) {
+            player.getInventory().setItemInMainHand(
+                    CustomDisc.write(hand, song.id(), song.title(), song.ticks()));
+        }
+        player.sendMessage("§aГотово: §f" + song.title() + "§a, " + seconds(song.seconds())
+                + ". Пластинка в руке зачарована, её можно ставить в блок и записывать на кассету.");
+        player.sendMessage("§7Собираю пак, чтобы музыку услышали все…");
+
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            List<String> report = pack.rebuild(songs);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                for (String line : report) player.sendMessage(line);
+            });
+        });
+    }
+
+    private void sendMusicHelp(CommandSender sender) {
+        sender.sendMessage("§6Своя музыка на пластинках");
+        sender.sendMessage("§f/f8 music \"название\" \"ссылка\" §7— переписать пластинку в руке");
+        sender.sendMessage("§f/f8 music list §7— что уже добавлено");
+        sender.sendMessage("§f/f8 music remove \"название\" §7— убрать трек");
+        sender.sendMessage("§f/f8 music pack §7— пересобрать ресурспак после правок");
+        sender.sendMessage("§7Ссылка — прямая на mp3/m4a/wav/ogg; YouTube берётся через yt-dlp.");
+        sender.sendMessage("§7Нужен ffmpeg в PATH сервера, чтобы mp3 стал ogg.");
+    }
+
+    private static String seconds(double seconds) {
+        long total = Math.round(seconds);
+        return String.format("%d:%02d", total / 60, total % 60);
+    }
+
+    /**
+     * Разбор аргументов: кавычки склеивают слова в одно значение, без кавычек —
+     * обычное деление по пробелам. {@code "Мой трек" "http://…"} → два значения.
+     */
+    static List<String> splitArguments(String text) {
+        List<String> parts = new ArrayList<>();
+        if (text == null || text.isBlank()) return parts;
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        for (char ch : text.toCharArray()) {
+            if (ch == '"') {
+                if (quoted) {
+                    parts.add(current.toString().trim());
+                    current.setLength(0);
+                }
+                quoted = !quoted;
+                continue;
+            }
+            if (!quoted && Character.isWhitespace(ch)) {
+                if (current.length() > 0) {
+                    parts.add(current.toString().trim());
+                    current.setLength(0);
+                }
+                continue;
+            }
+            current.append(ch);
+        }
+        if (current.length() > 0) parts.add(current.toString().trim());
+        return parts;
     }
 
     private static boolean isNumberOrClear(String raw) {

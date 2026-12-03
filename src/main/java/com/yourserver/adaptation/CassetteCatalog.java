@@ -1,6 +1,5 @@
 package com.yourserver.adaptation;
 
-import org.bukkit.Material;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -44,15 +43,12 @@ final class CassetteCatalog {
     }
 
     /** Новая запись: кто записал и какие песни. */
-    void recorded(String id, String player, List<Material> tracks) {
+    void recorded(String id, String player, List<String> tracks) {
         if (id == null || id.isBlank()) return;
         String path = "cassettes." + id + ".";
         data.set(path + "recorded-by", player == null ? "" : player);
         data.set(path + "recorded-at", java.time.Instant.now().toString());
-        List<String> names = new ArrayList<>();
-        for (Material material : tracks) {
-            if (material != null) names.add(material.name());
-        }
+        List<String> names = toNames(tracks);
         data.set(path + "tracks", names);
         data.set(path + "playing-index", 0);
         data.set(path + "playing", names.isEmpty() ? null : names.get(0));
@@ -60,7 +56,7 @@ final class CassetteCatalog {
     }
 
     /** Какая песня звучит сейчас: обновляется и в руке, и в блоке. */
-    void setPlaying(String id, List<Material> tracks, int index) {
+    void setPlaying(String id, List<String> tracks, int index) {
         if (id == null || id.isBlank()) return;
         String path = "cassettes." + id + ".";
         if (!data.isConfigurationSection("cassettes." + id)) {
@@ -68,7 +64,7 @@ final class CassetteCatalog {
             data.set(path + "tracks", toNames(tracks));
         }
         data.set(path + "playing-index", index);
-        data.set(path + "playing", index >= 0 && index < tracks.size() ? tracks.get(index).name() : null);
+        data.set(path + "playing", index >= 0 && index < tracks.size() ? tracks.get(index) : null);
         storage.markDirty();
     }
 
@@ -84,10 +80,11 @@ final class CassetteCatalog {
         storage.markDirty();
     }
 
-    private static List<String> toNames(List<Material> tracks) {
+    private static List<String> toNames(List<String> tracks) {
         List<String> names = new ArrayList<>();
-        for (Material material : tracks) {
-            if (material != null) names.add(material.name());
+        if (tracks == null) return names;
+        for (String token : tracks) {
+            if (token != null && !token.isBlank()) names.add(token);
         }
         return names;
     }

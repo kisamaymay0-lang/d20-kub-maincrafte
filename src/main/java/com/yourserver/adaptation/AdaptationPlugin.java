@@ -17,6 +17,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.AnvilInventory;
 import org.bukkit.inventory.ItemStack;
@@ -83,6 +84,9 @@ public class AdaptationPlugin extends JavaPlugin implements Listener {
     private CoralCare coralCare;
     /** Каталог записанных кассет: data/kassety.yml. */
     private CassetteCatalog cassetteCatalog;
+    /** Своя музыка: каталог треков и музыка в ресурспаке. */
+    private MusicSongs musicSongs;
+    private MusicPack musicPack;
     private SpecialCatch specialCatch;
     private ConstellationManager constellationManager;
     private ProfileManager profileManager;
@@ -137,6 +141,14 @@ public void onEnable() {
             this
     );
 
+    // Своя музыка: треки и пак. Оба нужны и медному блоку (проигрывание), и /f8 music.
+    try {
+        musicPack = new MusicPack(this);
+        musicSongs = new MusicSongs(this, dataWriter);
+    } catch (Throwable error) {
+        getLogger().log(java.util.logging.Level.WARNING, "Музыка: каталог треков не открылся", error);
+    }
+
     try {
         cassetteCatalog = new CassetteCatalog(this, dataWriter);
     } catch (Throwable error) {
@@ -146,7 +158,7 @@ public void onEnable() {
     }
 
     copperBlockListener =
-            new CopperBlockListener(this, dataWriter, cassetteCatalog);
+            new CopperBlockListener(this, dataWriter, cassetteCatalog, musicPack);
 
     getServer().getPluginManager().registerEvents(
             copperBlockListener,
@@ -299,6 +311,10 @@ public void onEnable() {
         getCommand("f8").setExecutor(
                 f8Command
         );
+        // Подсказки: что можно написать дальше, а не «вслепую».
+        getCommand("f8").setTabCompleter(
+                f8Command
+        );
     }
 
     new BukkitRunnable() {
@@ -390,6 +406,9 @@ public void onEnable() {
         }
         if (cassetteCatalog != null) {
             cassetteCatalog.flush();
+        }
+        if (musicSongs != null) {
+            musicSongs.flush();
         }
         if (drunk != null) {
             // Опьянение: убрать лужи из мира и сохранить шкалы на диск.
@@ -525,6 +544,9 @@ public void onEnable() {
     }
 
     public String reloadPluginSettings() {
+        if (musicPack != null) {
+            musicPack.reload();
+        }
         ConfigSync.sync(this);   // /f8 reload тоже доводит файлы до полного вида
         reloadConfig();
         String drinkSummary = null;
@@ -746,6 +768,21 @@ public void onEnable() {
                name.contains("CHESTPLATE") ||
                name.contains("LEGGINGS") ||
                name.contains("BOOTS");
+    }
+
+    /**
+     * Своя музыка слышна только с нашим паком, поэтому при входе выдаём актуальный
+     * адрес из settings/music.yml. Пусто — сервер раздаёт пак сам (server.properties).
+     */
+    @EventHandler
+    public void onJoinResourcePack(PlayerJoinEvent event) {
+        if (musicPack == null) return;
+        String url = musicPack.url();
+        if (url.isEmpty()) return;
+        Player player = event.getPlayer();
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (player.isOnline()) player.setResourcePack(url);
+        }, 20L);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -1728,6 +1765,16 @@ public void onEnable() {
         superDamageCounters.remove(uuid);
 
         damageHitLimiter.remove(uuid);
+    }
+
+    /** Каталог своей музыки; {@code null}, если он не поднялся. */
+    public MusicSongs musicSongs() {
+        return musicSongs;
+    }
+
+    /** Настройки музыки и ресурспака; {@code null}, если не поднялись. */
+    public MusicPack musicPack() {
+        return musicPack;
     }
 
     public Apvsh getApvsh() {
