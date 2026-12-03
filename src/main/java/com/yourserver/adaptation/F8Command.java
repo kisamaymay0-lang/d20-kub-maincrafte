@@ -1366,6 +1366,18 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             List<String> report = pack.rebuild(songs);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 for (String line : report) player.sendMessage(line);
+                String url = pack.url();
+                if (url.isEmpty()) {
+                    player.sendMessage("§eУкажите §fmusic.pack-url§e в §fsettings/music.yml§e — "
+                            + "иначе игроки не скачают трек.");
+                    return;
+                }
+                // Пак пересобран: отдаём его всем, кто уже играет, чтобы трек услышали
+                // сразу, а не после перезахода.
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    online.setResourcePack(url);
+                }
+                player.sendMessage("§7Пак пересобран и отправлен всем, кто сейчас на сервере.");
             });
         });
     }
