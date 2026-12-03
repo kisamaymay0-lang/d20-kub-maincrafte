@@ -68,6 +68,8 @@ final class VoiceMusic {
                 }
                 bridge = null;
             }
+        } else {
+            plugin.getLogger().info("Музыка: Plasmo Voice не найден — звук пойдёт через ресурспак");
         }
     }
 

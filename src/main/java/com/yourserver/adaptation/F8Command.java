@@ -1293,6 +1293,13 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             sender.sendMessage("§7Проверяю yt-dlp и ffmpeg…");
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<String> lines = new ArrayList<>();
+                VoiceMusic voice = plugin.voiceMusic();
+                if (voice != null && voice.enabled()) {
+                    lines.add("§aЗвук §7— через §fPlasmo Voice §7(ресурспак не нужен)");
+                } else {
+                    lines.add("§eЗвук §7— через §fресурспак §7(Plasmo Voice не подключён), папка: §f"
+                            + pack.folder());
+                }
                 lines.add(MusicTools.report(pack, MusicTools.Tool.YTDLP));
                 lines.add(MusicTools.report(pack, MusicTools.Tool.FFMPEG));
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -1384,9 +1391,18 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
 
-        if (!pack.available()) {
+        // Ресурспак нужен только если музыка идёт через пак. Через Plasmo Voice
+        // папка пака вообще не участвует, и требовать её нельзя.
+        VoiceMusic voice = plugin.voiceMusic();
+        boolean voiceActive = voice != null && voice.enabled();
+        if (!voiceActive && !pack.available()) {
             musicBusy.remove(player.getUniqueId());
-            sender.sendMessage("§cПапка ресурспака не найдена: §fsettings/music.yml§7 → §fmusic.pack-folder");
+            sender.sendMessage("§cПапка ресурспака не найдена — а Plasmo Voice не подключён, "
+                    + "поэтому музыку некуда положить.");
+            sender.sendMessage("§7Либо поставьте Plasmo Voice и перезапустите сервер "
+                    + "(тогда пак не нужен вообще), либо укажите §fmusic.pack-folder§7 в "
+                    + "§fsettings/music.yml§7.");
+            sender.sendMessage("§7Проверка: §f/f8 music check");
             return true;
         }
 
