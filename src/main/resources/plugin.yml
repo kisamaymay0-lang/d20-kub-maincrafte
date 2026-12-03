@@ -17,7 +17,7 @@ commands:
   f8:
     description: Меню дополнительных возможностей F8
     permission: f8.admin
-    usage: /f8 [reload]
+    usage: "/f8 [music|reload|config|rp|drunk|pet|apvsh] — подсказки по Tab"
 
   stars:
     description: Управление созвездиями
