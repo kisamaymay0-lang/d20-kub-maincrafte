@@ -1367,17 +1367,27 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             Bukkit.getScheduler().runTask(plugin, () -> {
                 for (String line : report) player.sendMessage(line);
                 String url = pack.url();
-                if (url.isEmpty()) {
-                    player.sendMessage("§eУкажите §fmusic.pack-url§e в §fsettings/music.yml§e — "
-                            + "иначе игроки не скачают трек.");
+                if (!url.isEmpty()) {
+                    // Пак пересобран: отдаём его всем, кто уже играет, чтобы трек услышали
+                    // сразу, а не после перезахода.
+                    for (Player online : Bukkit.getOnlinePlayers()) {
+                        online.setResourcePack(url);
+                    }
+                    player.sendMessage("§7Пак пересобран и отправлен всем, кто сейчас на сервере.");
                     return;
                 }
-                // Пак пересобран: отдаём его всем, кто уже играет, чтобы трек услышали
-                // сразу, а не после перезахода.
-                for (Player online : Bukkit.getOnlinePlayers()) {
-                    online.setResourcePack(url);
+                if (pack.craftengineReload()
+                        && Bukkit.getPluginManager().isPluginEnabled("CraftEngine")) {
+                    // Пак раздаёт CraftEngine: просим его пересобрать и разослать.
+                    player.sendMessage("§7Пак раздаёт CraftEngine — прошу его пересобрать…");
+                    Bukkit.getScheduler().runTask(plugin, () ->
+                            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "ce reload"));
+                    return;
                 }
-                player.sendMessage("§7Пак пересобран и отправлен всем, кто сейчас на сервере.");
+                player.sendMessage("§eУкажите §fmusic.pack-url§e в §fsettings/music.yml§e — "
+                        + "иначе игроки не скачают трек. Если пак раздаёт CraftEngine, "
+                        + "поставьте §fmusic.craftengine-reload: true§e и путь к его папке "
+                        + "в §fpack-folder§e.");
             });
         });
     }

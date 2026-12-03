@@ -35,6 +35,19 @@ class MusicTest {
     }
 
     @Test
+    void вНастройкахЕстьКлючиДляCraftEngine() throws Exception {
+        String text;
+        try (java.io.InputStream stream = getClass().getResourceAsStream("/settings/music.yml")) {
+            assertNotNull(stream, "settings/music.yml должен попадать в jar");
+            text = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        // Пак раздаёт CraftEngine: без этого ключа музыка не доедет до игроков.
+        assertTrue(text.contains("craftengine-reload: true"));
+        assertTrue(text.contains("pack-url:"));
+        assertTrue(text.contains("pack-folder:"));
+    }
+
+    @Test
     void ключЗвукаСовпадаетСПаком() {
         assertEquals("f8music:music.lava", CustomDisc.eventKey("lava"));
         assertEquals("#lava", CustomDisc.token("lava"));

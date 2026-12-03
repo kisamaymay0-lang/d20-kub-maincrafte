@@ -48,6 +48,8 @@ final class MusicPack {
     private String ytdlp = "yt-dlp";
     private int maxSeconds = 900;
     private int timeoutSeconds = 120;
+    /** После импорта просить CraftEngine пересобрать пак (он его и раздаёт). */
+    private boolean craftengineReload = true;
 
     MusicPack(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -67,6 +69,7 @@ final class MusicPack {
         ytdlp = config.getString("music.ytdlp", "yt-dlp");
         maxSeconds = Math.max(10, config.getInt("music.max-seconds", 900));
         timeoutSeconds = Math.max(10, config.getInt("music.timeout-seconds", 120));
+        craftengineReload = config.getBoolean("music.craftengine-reload", true);
 
         Path root = serverRoot();
         folder = folderName == null || folderName.isBlank() ? null : root.resolve(folderName).normalize();
@@ -106,6 +109,15 @@ final class MusicPack {
 
     int timeoutSeconds() {
         return timeoutSeconds;
+    }
+
+    /**
+     * Пересобирать пак силами CraftEngine. У большинства серверов пак раздаёт он:
+     * папка пака лежит в {@code plugins/CraftEngine/resources/}, а ссылку выдаёт его
+     * собственный HTTP-сервер — тогда {@code pack-url} не нужен вовсе.
+     */
+    boolean craftengineReload() {
+        return craftengineReload;
     }
 
     Path folder() {
