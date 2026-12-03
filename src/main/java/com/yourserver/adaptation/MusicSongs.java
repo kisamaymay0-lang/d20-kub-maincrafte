@@ -60,9 +60,10 @@ final class MusicSongs {
             "а", "б", "в", "г", "д", "е", "ё", "ж", "з", "и", "й", "к", "л", "м", "н", "о", "п", "р",
             "с", "т", "у", "ф", "х", "ц", "ч", "ш", "щ", "ъ", "ы", "ь", "э", "ю", "я"
     };
+    /** а..я без ё: ровно 32 буквы, индекс считается как ch - 'а'. */
     private static final String[] TO = {
-            "a", "b", "v", "g", "d", "e", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p", "r",
-            "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"
+            "a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k", "l", "m", "n", "o", "p",
+            "r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"
     };
 
     private final JavaPlugin plugin;
@@ -202,7 +203,7 @@ final class MusicSongs {
         if (ch >= 'а' && ch <= 'я') {
             return TO[ch - 'а'];
         }
-        if (ch == 'ё') return "e";
+        if (ch == 'ё') return "yo";
         if (ch >= 'a' && ch <= 'z') return String.valueOf(ch);
         if (Character.isDigit(ch)) return String.valueOf(ch);
         if (ch == ' ') return "-";
