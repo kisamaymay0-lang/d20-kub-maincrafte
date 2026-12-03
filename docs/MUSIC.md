@@ -149,6 +149,52 @@ resourcepack/assets/f8music/sounds.json                — событие music.
 | `max-seconds` | предел длительности трека |
 | `timeout-seconds` | сколько ждать скачивание |
 
+### Пример: что куда писать
+
+`pack-folder` — это **не ссылка и не файл**, а папка, внутри которой лежит
+`pack.mcmeta` (то есть сам ресурспак). Путь можно писать от корня сервера — от той
+папки, где `paper.jar`, `plugins`, `world`, — или абсолютным.
+
+Сервер лежит в `/home/mc/server`:
+
+```
+/home/mc/server/
+├── paper.jar
+├── server.properties
+├── plugins/
+├── world/
+├── resourcepack/          ← папка из репозитория (в ней pack.mcmeta и assets/)
+│   ├── pack.mcmeta
+│   └── assets/
+└── f8resurs-resourcepack.zip   ← плагин соберёт сам
+```
+
+`settings/music.yml`:
+
+```yaml
+music:
+  pack-folder: "resourcepack"
+  pack-zip: "f8resurs-resourcepack.zip"
+  pack-url: "https://твой-домен/f8resurs-resourcepack.zip"
+```
+
+- папка называется иначе (`f8pack`)? → `pack-folder: "f8pack"`
+- папка на другом диске? → абсолютный путь: `pack-folder: "/srv/packs/f8"`
+- Windows-сервер? → `pack-folder: "C:/mc/server/resourcepack"` (слэши прямые)
+
+`pack-zip` — имя архива, который собирается из этой папки; путь тоже от корня
+сервера. Хитрость: можно сразу писать архив в папку, которую уже отдаёт твой
+веб-сервер, тогда копировать руками не нужно:
+
+```yaml
+  pack-zip: "/var/www/html/f8/resourcepack.zip"
+  pack-url: "https://твой-домен/f8/resourcepack.zip"
+```
+
+Проверка без запуска сервера: в папке из `pack-folder` должен лежать `pack.mcmeta`.
+Проверка в игре: `/f8 music pack` — если папка не найдена, плагин прямо напишет
+«Папка пака не найдена: …» и покажет, какой путь он искал.
+
 ## Данные
 
 `data/music/songs.yml` — каталог (номер, название, длительность, автор);
