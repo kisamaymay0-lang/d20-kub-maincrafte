@@ -80,11 +80,16 @@ public final class PlasmoMusicVoice implements MusicVoiceBridge, AddonInitialize
 
         AtomicInteger next = new AtomicInteger();
         AudioFrameProvider provider = () -> {
-            int index = next.getAndIncrement();
-            if (index >= frames.size()) {
+            try {
+                int index = next.getAndIncrement();
+                if (index >= frames.size()) {
+                    return AudioFrameResult.Finished.INSTANCE;
+                }
+                // encrypt бросает проверяемое EncryptionException — кадр просто пропускаем.
+                return new AudioFrameResult.Provided(voice.getDefaultEncryption().encrypt(frames.get(index)));
+            } catch (Exception error) {
                 return AudioFrameResult.Finished.INSTANCE;
             }
-            return new AudioFrameResult.Provided(voice.getDefaultEncryption().encrypt(frames.get(index)));
         };
 
         AudioSender sender = source.createAudioSender(provider, (short) Math.max(1, distance));
