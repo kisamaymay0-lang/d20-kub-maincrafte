@@ -33,10 +33,14 @@ public final class PlasmoMusicVoice implements MusicVoiceBridge, AddonInitialize
     private volatile ServerSourceLine line;
     private final Map<Long, Playback> playing = new ConcurrentHashMap<>();
 
-    private record Playback(ServerStaticSource source, AudioSender sender) {
+    private record Playback(ServerStaticSource source, AudioSender sender, java.util.concurrent.atomic.AtomicBoolean stopped) {
         void stop() {
-            sender.stop();
-            source.remove();
+            stopped.set(true);
+            try {
+                sender.stop();
+            } finally {
+                source.remove();
+            }
         }
     }
 
@@ -79,10 +83,11 @@ public final class PlasmoMusicVoice implements MusicVoiceBridge, AddonInitialize
         source.setName("Музыка");
 
         AtomicInteger next = new AtomicInteger();
+        var stopped = new java.util.concurrent.atomic.AtomicBoolean();
         AudioFrameProvider provider = () -> {
             try {
                 int index = next.getAndIncrement();
-                if (index >= frames.size()) {
+                if (stopped.get() || index >= frames.size()) {
                     return AudioFrameResult.Finished.INSTANCE;
                 }
                 // encrypt бросает проверяемое EncryptionException — кадр просто пропускаем.
@@ -93,10 +98,12 @@ public final class PlasmoMusicVoice implements MusicVoiceBridge, AddonInitialize
         };
 
         AudioSender sender = source.createAudioSender(provider, (short) Math.max(1, distance));
-        playing.put(id, new Playback(source, sender));
+        Playback playback = new Playback(source, sender, stopped);
+        playing.put(id, playback);
         sender.onStop(() -> {
-            playing.remove(id);
-            source.remove();
+            // A delayed callback from the previous source must not detach its replacement.
+            playing.remove(id, playback);
+            if (!stopped.getAndSet(true)) source.remove();
         });
         sender.start();
     }

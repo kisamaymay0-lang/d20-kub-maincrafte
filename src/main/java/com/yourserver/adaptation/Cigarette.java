@@ -183,7 +183,7 @@ final class Cigarette implements Listener {
     /** Сигареты объединяются максимум по восемь штук в стаке. */
     static final int MAX_STACK_SIZE = 8;
     /** Порог и скользящее окно для эффекта тошноты. */
-    static final int NAUSEA_THRESHOLD_BARS = 64;
+    static final int NAUSEA_THRESHOLD_BARS = 32;
     static final int SMOKING_WINDOW_TICKS = 20 * 60;
     static final int NAUSEA_DURATION_TICKS = 20 * 15;
     static final int FIRST_WITHDRAWAL_TICKS = 24_000;
