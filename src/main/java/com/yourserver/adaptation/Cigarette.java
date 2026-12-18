@@ -1347,12 +1347,11 @@ final class Cigarette implements Listener {
         }
     }
 
-    // Eight full-height strips. E008 cancels the bitmap font's 1px glyph spacing.
+    // 12 identical 120x800 strips at 4x title scale. Cancel 1px spacing to avoid seams.
     private static final Title DEFOCUS = Title.title(
-            Component.text("\uE000\uE008\uE001\uE008\uE002\uE008\uE003\uE008"
-                    + "\uE004\uE008\uE005\uE008\uE006\uE008\uE007\uE008")
+            Component.text("\uE000\uE008".repeat(12))
                     .font(Key.key("f8resurs", "defocus")).shadowColor(ShadowColor.none()),
-            Component.empty(), Title.Times.times(Duration.ofSeconds(1), Duration.ofSeconds(5), Duration.ofSeconds(2)));
+            Component.empty(), Title.Times.times(Duration.ofSeconds(6), Duration.ofSeconds(5), Duration.ofSeconds(4)));
 
     /** Считает только реально потраченные палочки; нет фонового опроса или задачи на игрока. */
     private void countSmokingBars(Player player, int spent) {
