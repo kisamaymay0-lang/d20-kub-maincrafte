@@ -26,7 +26,7 @@ final class CopperAudio {
             boolean intermittent;
 
             // One packet is 20 ms. Schedule by playback position, not server ticks.
-            void breakdown(int frame) {
+            private void breakdown(int frame) {
                 var rng = ThreadLocalRandom.current();
                 int roll = rng.nextInt(100);
                 start = frame;
