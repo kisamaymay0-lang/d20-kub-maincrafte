@@ -1,8 +1,0 @@
-{
-  "parent": "minecraft:block/slab",
-  "textures": {
-    "bottom": "f8resurs:block/sweetie_bery_block",
-    "top": "f8resurs:block/sweetie_bery_block",
-    "side": "f8resurs:block/sweetie_bery_block"
-  }
-}
