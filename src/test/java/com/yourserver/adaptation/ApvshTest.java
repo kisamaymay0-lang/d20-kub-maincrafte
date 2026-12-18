@@ -106,7 +106,7 @@ final class ApvshTest {
     void наполнениеПринимаетПорохСахарИПризмаринНоОтвергаетДругиеМатериалы() {
         assertTrue(Apvsh.isAllowedFilling(Material.GUNPOWDER), "порох разрешён");
         assertTrue(Apvsh.isAllowedFilling(Material.SUGAR), "сахар разрешён");
-        assertTrue(Apvsh.isAllowedFilling(Material.PRISMARINE_CRYSTALS), "кристаллы призмарина разрешены");
+        assertFalse(Apvsh.isAllowedFilling(Material.PRISMARINE_CRYSTALS));
         assertFalse(Apvsh.isAllowedFilling(Material.PAPER), "бумага не является наполнителем");
         assertFalse(Apvsh.isAllowedFilling(Material.DIAMOND), "алмаз запрещён");
         assertFalse(Apvsh.isAllowedFilling((Material) null), "null запрещён");
@@ -245,25 +245,7 @@ final class ApvshTest {
         assertEquals(3, tier64.cameraJerkTier());
     }
 
-    @Test
-    void эффектыПризмаринаДействуютЧетыреСекундыЗаПалочкуТяги() {
-        assertEquals(4, Cigarette.PRISMARINE_SECONDS_PER_BAR, "4 секунды за палочку");
-        assertEquals(80, Cigarette.prismarineEffectDurationTicks(1), "1 палочка = 4 секунды (80 тиков)");
-        assertEquals(320, Cigarette.prismarineEffectDurationTicks(4), "4 палочки = 16 секунд (320 тиков)");
-        assertEquals(1280, Cigarette.prismarineEffectDurationTicks(16), "16 палочек = 64 секунды (1280 тиков)");
-        assertEquals(2560, Cigarette.prismarineEffectDurationTicks(32), "32 палочки = 128 секунд (2560 тиков)");
-    }
 
-    @Test
-    void тошнотаОтПризмаринаВыдаетсяПриПятиИБолееКристаллах() {
-        assertEquals(5, Cigarette.PRISMARINE_NAUSEA_THRESHOLD, "порог тошноты: 5 кристаллов");
-        assertFalse(Cigarette.hasPrismarineNausea(0), "0 кристаллов — без тошноты");
-        assertFalse(Cigarette.hasPrismarineNausea(1), "1 кристалл — без тошноты");
-        assertFalse(Cigarette.hasPrismarineNausea(4), "4 кристалла — без тошноты");
-        assertTrue(Cigarette.hasPrismarineNausea(5), "5 кристаллов — тошнота I");
-        assertTrue(Cigarette.hasPrismarineNausea(10), "10 кристаллов — тошнота I");
-        assertTrue(Cigarette.hasPrismarineNausea(64), "64 кристалла — тошнота I");
-    }
 
     @Test
     void передозПорохаНачинаетсяСБольшеЧетырехШтук() {

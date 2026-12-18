@@ -365,11 +365,8 @@ public class CopperBlockListener implements Listener {
         ItemMeta meta = item.getItemMeta();
 
         if (meta != null) {
-            meta.itemName(Component.text(CopperNoteStages.itemName(step, waxed), NamedTextColor.GOLD)
+            meta.itemName(Component.text(CopperNoteStages.itemName(step, waxed), NamedTextColor.WHITE)
                     .decoration(TextDecoration.ITALIC, false));
-            meta.lore(List.of(
-                    Component.text("Поставьте и нажмите ПКМ, чтобы настроить ноты", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)
-            ));
             // У каждой ступени своя модель предмета: 1s…4s_copper_note_block.
             meta.setItemModel(new NamespacedKey(
                     "f8resurs",
@@ -414,6 +411,10 @@ public class CopperBlockListener implements Listener {
     }
 
     // ===== ОПРЕДЕЛЕНИЕ "НАШЕГО" БЛОКА =====
+
+    String copperItemTitle(ItemStack item) {
+        return isCopperBlockItem(item) ? CopperNoteStages.itemName(itemStage(item), itemWaxed(item)) : null;
+    }
 
     private boolean isCopperBlockItem(ItemStack item) {
         if (item == null || !item.hasItemMeta()) {
@@ -538,6 +539,9 @@ public class CopperBlockListener implements Listener {
                     && CraftEngineCopper.stageAt(event.getClickedBlock()) >= 3) {
                 Location at = session.loc.clone().add(0.5, 1.1, 0.5);
                 at.getWorld().playSound(at, "minecraft:block.copper.hit", SoundCategory.BLOCKS, 1f, 1.3f);
+                if (CraftEngineCopper.stageAt(event.getClickedBlock()) == CopperNoteStages.LAST) {
+                    at.getWorld().playSound(at, Sound.ENTITY_PLAYER_ATTACK_CRIT, SoundCategory.BLOCKS, 1f, 1f);
+                }
                 cassetteParticles(session.loc, false);
                 boolean jammed = session.jamTicks > 0;
                 session.jamTicks = 0;

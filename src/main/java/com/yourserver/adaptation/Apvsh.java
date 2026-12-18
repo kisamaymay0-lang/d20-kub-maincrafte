@@ -65,8 +65,8 @@ import java.util.Set;
  *   <li>2-й ряд:
  *       <ul>
  *         <li>1-й, 7-й, 9-й слоты (абсолютные 9, 15, 17) заблокированы серой панелью;</li>
- *         <li>слоты 2..6 (абсолютные 10..14) — 5 слотов для наполнения (порох, сахар,
- *             кристалл призмарина; для кассеты — пластинки, по одной песне на слот);</li>
+ *         <li>слоты 2..6 (абсолютные 10..14) — 5 слотов для наполнения (порох, сахар;
+ *             для кассеты — пластинки, по одной песне на слот);</li>
  *         <li>8-й слот (абсолютный 16) — предмет для наполнения (бумага в количестве
  *             1 шт., кассета, либо готовая сигарета после сборки).</li>
  *       </ul>
@@ -96,7 +96,7 @@ public final class Apvsh implements Listener {
     /** Те же слоты по порядку слева направо: от него зависит порядок песен на кассете. */
     public static final List<Integer> FILLING_ORDER = List.of(10, 11, 12, 13, 14);
 
-    /** Разрешённые материалы для наполнения: порох, сахар, кристалл призмарина и пластинка. */
+    /** Разрешённые материалы для наполнения: порох, сахар и пластинка. */
     public static boolean isAllowedFilling(ItemStack item) {
         if (item == null) return false;
         // Пластинка в слоте наполнения — будущая песня кассеты из слота бумаги.
@@ -112,7 +112,7 @@ public final class Apvsh implements Listener {
     }
 
     public static boolean isAllowedFilling(Material material) {
-        return material == Material.GUNPOWDER || material == Material.SUGAR || material == Material.PRISMARINE_CRYSTALS;
+        return material == Material.GUNPOWDER || material == Material.SUGAR;
     }
 
     /** Слот для наполняемого предмета (бумага) во втором ряду (индекс 16). */
@@ -216,11 +216,7 @@ public final class Apvsh implements Listener {
         ItemStack item = new ItemStack(Material.NOTE_BLOCK);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.itemName(Component.text("АПВШ", NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
-            meta.lore(List.of(
-                    Component.text("Аппарат для создания и наполнения сигарет", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                    Component.text("Поставьте и нажмите ПКМ, чтобы открыть меню", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)
-            ));
+            meta.itemName(Component.text("АПВШ", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
             meta.setItemModel(new NamespacedKey("f8resurs", "apvsh"));
             meta.getPersistentDataContainer().set(apvshBlockKey, PersistentDataType.BYTE, (byte) 1);
             item.setItemMeta(meta);
@@ -406,7 +402,6 @@ public final class Apvsh implements Listener {
 
         int totalGunpowder = 0;
         int totalSugar = 0;
-        int totalPrismarine = 0;
         for (int s : FILLING_SLOTS) {
             ItemStack filling = inv.getItem(s);
             if (filling != null) {
@@ -414,13 +409,13 @@ public final class Apvsh implements Listener {
                     totalGunpowder += filling.getAmount();
                 } else if (filling.getType() == Material.SUGAR) {
                     totalSugar += filling.getAmount();
-                } else if (filling.getType() == Material.PRISMARINE_CRYSTALS) {
-                    totalPrismarine += filling.getAmount();
+                } else if (!filling.getType().isAir()) {
+                    return false;
                 }
             }
         }
 
-        if (totalGunpowder <= 0 && totalSugar <= 0 && totalPrismarine <= 0) {
+        if (totalGunpowder <= 0 && totalSugar <= 0) {
             return false;
         }
 
@@ -437,7 +432,7 @@ public final class Apvsh implements Listener {
         }
 
         // 3. Создаём готовую сигарету с начинкой
-        ItemStack cigarette = Cigarette.createWithFilling(totalGunpowder, totalSugar, totalPrismarine);
+        ItemStack cigarette = Cigarette.createWithFilling(totalGunpowder, totalSugar);
         inv.setItem(PAPER_SLOT, cigarette);
 
         // 4. Проигрываем звук удара наковальни
