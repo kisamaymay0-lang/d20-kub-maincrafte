@@ -1127,7 +1127,9 @@ public class CopperBlockListener implements Listener {
             }
             return;
         }
-        if (session.audio.repairTicks > 0) session.audio.repairTicks -= 2;
+        if (session.audio.repairTicks > 0 && (session.audio.repairTicks -= 2) <= 0) {
+            session.audio.resetRepair();
+        }
         session.elapsedTicks += 2;
         session.particleTicks += 2;
         if (session.particleTicks >= 20) {
@@ -1256,6 +1258,7 @@ public class CopperBlockListener implements Listener {
     }
 
     private void startCassetteOrDisc(DiscSession session) {
+        session.audio.resetRepair();
         Block block = session.loc.getBlock();
         updateWear(session, block);
         var rng = ThreadLocalRandom.current();
@@ -1324,7 +1327,7 @@ public class CopperBlockListener implements Listener {
                 && block.getY() >= block.getWorld().getHighestBlockYAt(block.getLocation())) {
             wear = Math.min(3, wear + 1);
         }
-        session.audio.wear = session.audio.repairTicks > 0 ? 0 : wear;
+        session.audio.refresh(wear);
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
