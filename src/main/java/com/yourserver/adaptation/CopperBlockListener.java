@@ -538,7 +538,7 @@ public class CopperBlockListener implements Listener {
                     && CraftEngineCopper.stageAt(event.getClickedBlock()) >= 3) {
                 Location at = session.loc.clone().add(0.5, 1.1, 0.5);
                 at.getWorld().playSound(at, "minecraft:block.copper.hit", SoundCategory.BLOCKS, 1f, 1.3f);
-                at.getWorld().spawnParticle(Particle.WAX_OFF, at, 12, 0.3, 0.15, 0.3, 0.04);
+                cassetteParticles(session.loc, false);
                 boolean jammed = session.jamTicks > 0;
                 session.jamTicks = 0;
                 session.audio.repairTicks = 200;
@@ -1146,7 +1146,7 @@ public class CopperBlockListener implements Listener {
                 Location at = session.loc.clone().add(0.5, 1.1, 0.5);
                 world.playSound(at, "minecraft:block.fire.ambient", SoundCategory.RECORDS, 0.07f * wear, 1.7f);
                 if (wear == 3 && ThreadLocalRandom.current().nextInt(4) == 0) {
-                    burnSmoke(at);
+                    cassetteParticles(session.loc, true);
                     world.playSound(at, "minecraft:block.redstone_torch.burnout", SoundCategory.RECORDS, 0.3f, 1.4f);
                 }
             }
@@ -1266,10 +1266,30 @@ public class CopperBlockListener implements Listener {
         else session.jamTicks = 16;
     }
 
-    private void burnSmoke(Location at) {
-        at.getWorld().spawnParticle(Particle.LARGE_SMOKE, at, 10, 0.2, 0.1, 0.2, 0.035);
-        at.getWorld().spawnParticle(Particle.DUST, at, 16, 0.22, 0.18, 0.22, 0,
-                new Particle.DustOptions(org.bukkit.Color.BLACK, 1.4f));
+    // Place particles just outside each face, not inside the solid block.
+    private void cassetteParticles(Location origin, boolean burnt) {
+        World world = origin.getWorld();
+        var random = ThreadLocalRandom.current();
+        var black = new Particle.DustOptions(org.bukkit.Color.BLACK, 1.4f);
+        for (int face = 0; face < 6; face++) {
+            double normal = face % 2 == 0 ? -0.04 : 1.04;
+            for (int i = 0; i < 4; i++) {
+                double u = random.nextDouble(0.05, 0.95);
+                double v = random.nextDouble(0.05, 0.95);
+                Location point = switch (face / 2) {
+                    case 0 -> origin.clone().add(normal, u, v);
+                    case 1 -> origin.clone().add(u, normal, v);
+                    default -> origin.clone().add(u, v, normal);
+                };
+                if (!burnt) {
+                    world.spawnParticle(Particle.WAX_OFF, point, 1, 0, 0, 0, 0.025);
+                } else if (i == 0) {
+                    world.spawnParticle(Particle.LARGE_SMOKE, point, 1, 0, 0, 0, 0.015);
+                } else {
+                    world.spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, black);
+                }
+            }
+        }
     }
 
     private void failCassette(DiscSession session, ItemStack item, CassetteFault fault) {
@@ -1277,7 +1297,7 @@ public class CopperBlockListener implements Listener {
         Location at = session.loc.clone().add(0.5, 1.15, 0.5);
         World world = at.getWorld();
         world.playSound(at, "minecraft:block.redstone_torch.burnout", SoundCategory.RECORDS, 0.8f, 1f);
-        burnSmoke(at);
+        cassetteParticles(session.loc, true);
         if (fault == CassetteFault.STOP) {
             session.playing = false;
             session.awaitPowerCycle = true;

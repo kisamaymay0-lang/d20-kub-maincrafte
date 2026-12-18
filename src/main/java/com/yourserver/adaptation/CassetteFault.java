@@ -6,10 +6,10 @@ enum CassetteFault {
 
     static CassetteFault startup(int wear, int roll, int outcome) {
         int chance = switch (wear) {
-            case 0 -> 2;
-            case 1 -> 5;
-            case 2 -> 10;
-            case 3 -> 25;
+            case 0 -> 4;
+            case 1 -> 10;
+            case 2 -> 20;
+            case 3 -> 50;
             default -> 0;
         };
         if (roll >= chance) return NONE;
