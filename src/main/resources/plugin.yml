@@ -1,8 +1,8 @@
 name: f8-plugin
-version: '10.39'
+version: '10.1'
 main: com.yourserver.adaptation.AdaptationPlugin
-api-version: '26.2'
-softdepend: [PlasmoVoice, CraftEngine]
+api-version: '1.21.11'
+softdepend: [PlasmoVoice]
 
 commands:
   profile:
@@ -16,7 +16,8 @@ commands:
 
   f8:
     description: Меню дополнительных возможностей F8
-    usage: "/f8 [music|reload|config|rp|drunk|pet|apvsh] — подсказки по Tab"
+    permission: f8.admin
+    usage: /f8
 
   stars:
     description: Управление созвездиями
@@ -31,10 +32,6 @@ permissions:
   f8.admin:
     description: Доступ к меню F8
     default: op
-
-  f8.music:
-    description: Добавлять музыку в общий каталог и брать её на пластинку
-    default: true
 
   stars.admin:
     description: Управление созвездиями
