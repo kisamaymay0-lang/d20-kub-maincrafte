@@ -10,11 +10,12 @@ class CassetteFaultTest {
             for (int roll = 0; roll < 100; roll++) {
                 if (CassetteFault.startup(wear, roll, 0) != CassetteFault.NONE) jams++;
             }
-            assertEquals(wear * 2, jams);
+            assertEquals(new int[]{2, 5, 10, 25}[wear], jams);
         }
-        assertEquals(CassetteFault.STOP, CassetteFault.startup(3, 5, 74));
-        assertEquals(CassetteFault.EJECT, CassetteFault.startup(3, 5, 98));
-        assertEquals(CassetteFault.BREAK, CassetteFault.startup(3, 5, 99));
+        assertEquals(CassetteFault.STOP, CassetteFault.startup(3, 5, 49));
+        assertEquals(CassetteFault.EJECT, CassetteFault.startup(3, 5, 50));
+        assertEquals(CassetteFault.EJECT, CassetteFault.startup(3, 5, 91));
+        assertEquals(CassetteFault.BREAK, CassetteFault.startup(3, 5, 92));
     }
 
     @Test void onlyFinalStageLosesTapesDuringPlayback() {
