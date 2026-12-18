@@ -295,7 +295,11 @@ final class Cigarette implements Listener {
         }
     }
 
-    private static final class AddictionState {
+    static final class AddictionState {
+        int elapsedAt(int tick) { return tick - lastSmokeTick; }
+        void resumeAt(int tick, int elapsed) { lastSmokeTick = tick - elapsed; }
+        void drinkMilk() { lastSmokeTick -= 30 * 20; }
+
         /** 0 — отсчёт суток; 1..3 — стадии ломки. */
         private int stage;
         private int lastSmokeTick;
@@ -974,7 +978,7 @@ final class Cigarette implements Listener {
 
     private void saveAddiction(Player player, AddictionState state) {
         player.getPersistentDataContainer().set(elapsedKey, PersistentDataType.INTEGER,
-                Bukkit.getCurrentTick() - state.lastSmokeTick);
+                state.elapsedAt(Bukkit.getCurrentTick()));
     }
 
     private void resumeAddiction(Player player) {
@@ -983,7 +987,7 @@ final class Cigarette implements Listener {
         if (elapsed == null || addictions.containsKey(player.getUniqueId())) return;
         data.remove(elapsedKey);
         AddictionState state = new AddictionState();
-        state.lastSmokeTick = Bukkit.getCurrentTick() - elapsed;
+        state.resumeAt(Bukkit.getCurrentTick(), elapsed);
         addictions.put(player.getUniqueId(), state);
         advanceAddiction(player.getUniqueId());
     }
@@ -995,7 +999,7 @@ final class Cigarette implements Listener {
         AddictionState state = addictions.get(id);
         if (state == null) return;
         cancelTransition(state);
-        state.lastSmokeTick -= 30 * 20;
+        state.drinkMilk();
         // Vanilla milk clears potion effects after the event.
         state.previousEffects.clear();
         state.managedEffects.clear();
@@ -1419,7 +1423,7 @@ final class Cigarette implements Listener {
             return;
         }
         state.transitionTask = null;
-        int elapsed = Bukkit.getCurrentTick() - state.lastSmokeTick;
+        int elapsed = state.elapsedAt(Bukkit.getCurrentTick());
         int nextStage = withdrawalStageForTicks(elapsed, firstWithdrawalTicks, withdrawalStageTicks);
         Player player = Bukkit.getPlayer(id);
         if (nextStage >= 4) {

@@ -238,4 +238,15 @@ final class CigaretteTest {
     void проверкаФункциональныхБлоковДляСигареты() {
         assertEquals(false, Cigarette.isFunctionalBlock(null));
     }
+    @Test void offlineTicksDoNotCountAndMilkFinishesLastThirtySeconds() {
+        var state = new Cigarette.AddictionState();
+        state.resumeAt(100, 0);
+        int saved = state.elapsedAt(3500);
+        state.resumeAt(99999, saved);
+        assertEquals(3400, state.elapsedAt(99999));
+        assertEquals(3, Cigarette.withdrawalStageForTicks(state.elapsedAt(99999), 1000, 1000));
+        state.drinkMilk();
+        assertEquals(4000, state.elapsedAt(99999));
+        assertEquals(4, Cigarette.withdrawalStageForTicks(state.elapsedAt(99999), 1000, 1000));
+    }
 }

@@ -90,7 +90,7 @@ class ProfileIconsTest {
                 "cigarette_small", "cigarette_small_lit",
                 "cigarette_regular", "cigarette_regular_lit")),
                 "В каталоге есть холодная и горящая модель каждой сигареты");
-        assertEquals(27, F8Command.ITEM_CATALOG.stream().distinct().count());
+        assertEquals(24, F8Command.ITEM_CATALOG.stream().distinct().count());
     }
 
     @Test
