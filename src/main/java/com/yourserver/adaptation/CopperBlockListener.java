@@ -533,9 +533,17 @@ public class CopperBlockListener implements Listener {
         if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getPlayer().getInventory().getItemInMainHand().getType().isAir()) {
             DiscSession session = discSessions.get(getBlockKey(event.getClickedBlock()));
-            if (session != null && session.playing && session.audio.wear > 0) {
+            if (session != null && session.playing && session.audio.wear > 0
+                    && event.getHand() == EquipmentSlot.HAND
+                    && CraftEngineCopper.stageAt(event.getClickedBlock()) >= 3) {
+                Location at = session.loc.clone().add(0.5, 1.1, 0.5);
+                at.getWorld().playSound(at, "minecraft:block.copper.hit", SoundCategory.BLOCKS, 1f, 1.3f);
+                at.getWorld().spawnParticle(Particle.WAX_OFF, at, 12, 0.3, 0.15, 0.3, 0.04);
+                boolean jammed = session.jamTicks > 0;
+                session.jamTicks = 0;
                 session.audio.repairTicks = 200;
                 session.audio.wear = 0;
+                if (jammed) playDiscSound(session);
             }
         }
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
@@ -669,6 +677,11 @@ public class CopperBlockListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder() instanceof CopperHolder)) {
+            return;
+        }
+        if (event.isShiftClick() && event.getRawSlot() >= event.getView().getTopInventory().getSize()
+                && Cassette.is(event.getCurrentItem())) {
+            event.setCancelled(true);
             return;
         }
         if (blockedSlots.contains(event.getRawSlot())
@@ -924,7 +937,7 @@ public class CopperBlockListener implements Listener {
             if (tracks.isEmpty()) {
                 return null;
             }
-            return "kasseta:" + Cassette.encodeTracks(tracks) + ":" + Cassette.index(item);
+            return "kasseta:" + Cassette.id(item) + ":" + Cassette.encodeTracks(tracks) + ":" + Cassette.index(item);
         }
         NamespacedKey song = DiscTracks.songKey(item);
         return song == null ? null : "disc:" + song;
@@ -988,11 +1001,11 @@ public class CopperBlockListener implements Listener {
                 // Точный "перемотать на то же место" API Bukkit не умеет,
                 // поэтому запускаем трек с начала и сбрасываем счётчик,
                 // чтобы время цикла совпадало со звуком.
-                if (!session.playing) {
+                if (!session.playing && !session.awaitPowerCycle) {
                     session.elapsedTicks = 0;
                     session.particleTicks = 0;
                     session.playing = true;
-                    playDiscSound(session);
+                    startCassetteOrDisc(session);
                 }
                 return;
             }
@@ -1008,7 +1021,7 @@ public class CopperBlockListener implements Listener {
         fresh.playing = true;
         discSessions.put(key, fresh);
         markCassetteBlock(fresh, true);
-        playDiscSound(fresh);
+        startCassetteOrDisc(fresh);
 
         fresh.task = new BukkitRunnable() {
             @Override
@@ -1068,6 +1081,8 @@ public class CopperBlockListener implements Listener {
         // Используем косвенное питание: так учитывается и рычаг на блоке,
         // и редстоун-линия, направленная в блок (как у обычного нотного блока).
         if (!hasPower(block)) {
+            session.awaitPowerCycle = false;
+            session.jamTicks = 0;
             if (session.playing) {
                 session.playing = false;
                 session.particleTicks = 0;
@@ -1076,14 +1091,26 @@ public class CopperBlockListener implements Listener {
             return;
         }
 
+        if (session.awaitPowerCycle) return;
         // Питание есть.
         if (!session.playing) {
             session.elapsedTicks = 0;
             session.particleTicks = 0;
             session.playing = true;
-            playDiscSound(session);
+            startCassetteOrDisc(session);
         }
 
+        if (session.jamTicks > 0) {
+            if (session.jamTicks % 4 == 0) {
+                world.playSound(session.loc, "minecraft:block.dispenser.fail", SoundCategory.RECORDS, 0.8f, 0.65f);
+            }
+            session.jamTicks -= 2;
+            if (session.jamTicks == 0) {
+                if (cassetteWear(session, block) > 0) failCassette(session, timerItem, session.fault);
+                else playDiscSound(session);
+            }
+            return;
+        }
         if (session.audio.repairTicks > 0) session.audio.repairTicks -= 2;
         session.elapsedTicks += 2;
         session.particleTicks += 2;
@@ -1091,11 +1118,19 @@ public class CopperBlockListener implements Listener {
             session.particleTicks = 0;
             updateWear(session, block);
             int wear = session.audio.wear;
+            if (wear > 0 && session.audio.fullyOxidized && ++session.wornSeconds >= 60) {
+                session.wornSeconds = 0;
+                CassetteFault fault = CassetteFault.running(3, ThreadLocalRandom.current().nextInt(1000));
+                if (fault != CassetteFault.NONE) {
+                    failCassette(session, timerItem, fault);
+                    return;
+                }
+            }
             if (wear > 0 && ThreadLocalRandom.current().nextInt(16) < wear * wear) {
                 Location at = session.loc.clone().add(0.5, 1.1, 0.5);
                 world.playSound(at, "minecraft:block.fire.ambient", SoundCategory.RECORDS, 0.07f * wear, 1.7f);
                 if (wear == 3 && ThreadLocalRandom.current().nextInt(4) == 0) {
-                    world.spawnParticle(Particle.ELECTRIC_SPARK, at, 6, 0.25, 0.15, 0.25, 0.04);
+                    burnSmoke(at);
                     world.playSound(at, "minecraft:block.redstone_torch.burnout", SoundCategory.RECORDS, 0.3f, 1.4f);
                 }
             }
@@ -1145,7 +1180,8 @@ public class CopperBlockListener implements Listener {
         if (!Cassette.isRecorded(first) || !Cassette.isRecorded(second)) {
             return false;
         }
-        return Cassette.encodeTracks(Cassette.tracks(first))
+        return java.util.Objects.equals(Cassette.id(first), Cassette.id(second))
+                && Cassette.encodeTracks(Cassette.tracks(first))
                 .equals(Cassette.encodeTracks(Cassette.tracks(second)));
     }
 
@@ -1199,8 +1235,53 @@ public class CopperBlockListener implements Listener {
         discSessions.remove(session.key, session);
     }
 
+    private int cassetteWear(DiscSession session, Block block) {
+        return Cassette.isRecorded(session.item) ? CopperNoteStages.clamp(CraftEngineCopper.stageAt(block)) - 1 : 0;
+    }
+
+    private void startCassetteOrDisc(DiscSession session) {
+        Block block = session.loc.getBlock();
+        updateWear(session, block);
+        var rng = ThreadLocalRandom.current();
+        session.fault = CassetteFault.startup(session.audio.repairTicks > 0 ? 0 : cassetteWear(session, block),
+                rng.nextInt(100), rng.nextInt(100));
+        if (session.fault == CassetteFault.NONE) playDiscSound(session);
+        else session.jamTicks = 16;
+    }
+
+    private void burnSmoke(Location at) {
+        at.getWorld().spawnParticle(Particle.LARGE_SMOKE, at, 10, 0.2, 0.1, 0.2, 0.035);
+        at.getWorld().spawnParticle(Particle.DUST, at, 16, 0.22, 0.18, 0.22, 0,
+                new Particle.DustOptions(org.bukkit.Color.BLACK, 1.4f));
+    }
+
+    private void failCassette(DiscSession session, ItemStack item, CassetteFault fault) {
+        if (!Cassette.isRecorded(item) || !session.fingerprint.equals(playableKey(item))) return;
+        Location at = session.loc.clone().add(0.5, 1.15, 0.5);
+        World world = at.getWorld();
+        world.playSound(at, "minecraft:block.redstone_torch.burnout", SoundCategory.RECORDS, 0.8f, 1f);
+        burnSmoke(at);
+        if (fault == CassetteFault.STOP) {
+            session.playing = false;
+            session.awaitPowerCycle = true;
+            return;
+        }
+        if (session.elapsedTicks == 0) session.playing = false; // Jam before sound started.
+        ItemStack removed = item.clone();
+        removed.setAmount(1);
+        ItemStack rest = item.getAmount() > 1 ? item.clone() : null;
+        if (rest != null) rest.setAmount(item.getAmount() - 1);
+        stopDiscSession(session);
+        storeTimerItem(session.key, rest);
+        if (fault == CassetteFault.EJECT) {
+            world.dropItem(at, removed).setVelocity(new org.bukkit.util.Vector(0.16, 0.32, 0.1));
+        } else {
+            world.playSound(at, Sound.ENTITY_ITEM_BREAK, SoundCategory.RECORDS, 1f, 1f);
+        }
+    }
+
     private void updateWear(DiscSession session, Block block) {
-        int wear = CopperNoteStages.clamp(CraftEngineCopper.stageAt(block)) - 1;
+        int wear = cassetteWear(session, block);
         session.audio.fullyOxidized = wear == 3;
         if (wear > 0 && !isWaxed(session.key) && block.getWorld().hasStorm()
                 && block.getY() >= block.getWorld().getHighestBlockYAt(block.getLocation())) {
@@ -2127,6 +2208,9 @@ public class CopperBlockListener implements Listener {
 
     private static class DiscSession {
         final CopperAudio audio = new CopperAudio();
+        int jamTicks, wornSeconds;
+        boolean awaitPowerCycle;
+        CassetteFault fault = CassetteFault.NONE;
 
         final Location loc;
         final String key;

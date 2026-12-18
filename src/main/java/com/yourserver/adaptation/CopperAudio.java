@@ -73,12 +73,12 @@ final class CopperAudio {
                             i = start + (i - start) % slice;
                         }
                     }
-                } else if (current >= 2 && i >= end && random.nextInt(current == 3 ? 350 : 950) == 0) {
+                } else if (i >= end && random.nextInt(1500 / current) == 0) {
                     start = i;
-                    mute = current == 2 || random.nextBoolean();
-                    end = i + (mute ? random.nextInt(5, 26) : 36);
+                    mute = current == 1 || random.nextBoolean();
+                    end = i + (mute ? random.nextInt(5, 12 * current + 1) : 36);
                 }
-                if (mode != 4 && current >= 2 && i < end) {
+                if (mode != 4 && i < end) {
                     if (mute) return silence;
                     i = start + (i - start) % 12;
                 }
