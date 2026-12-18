@@ -29,7 +29,7 @@ final class VoiceMusic {
     private final MusicPack pack;
     private final MusicSongs songs;
 
-    private final Map<Long, Boolean> active = new ConcurrentHashMap<>();
+    private final Map<Long, Object> active = new ConcurrentHashMap<>();
     private final Map<String, List<byte[]>> cache = new LinkedHashMap<>(8, 0.75F, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, List<byte[]>> eldest) {
@@ -93,16 +93,19 @@ final class VoiceMusic {
         return "pack".equalsIgnoreCase(pack.backend()) == false && available();
     }
 
-    void play(long sessionId, Location location, String songId, int distance) {
+    void play(long sessionId, Location location, String songId, int distance, CopperAudio audio) {
         if (!enabled() || songId == null) return;
-        active.put(sessionId, Boolean.TRUE);
+        Object token = new Object();
+        active.put(sessionId, token);
+        int level = audio.wear;
         decoder.submit(() -> {
             List<byte[]> frames = framesOf(songId);
             if (frames == null || frames.isEmpty()) return;
+            List<byte[]> aged = level == 0 ? frames : framesOf(songId, level);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 MusicVoiceBridge current = bridge;
-                if (current == null || stopping || !active.containsKey(sessionId)) return;
-                current.play(sessionId, location.clone(), frames, distance);
+                if (current == null || stopping || active.get(sessionId) != token) return;
+                current.play(sessionId, location.clone(), audio.playback(frames, aged == null ? frames : aged, level), distance);
             });
         });
     }
@@ -116,7 +119,9 @@ final class VoiceMusic {
     /** Заранее перекодировать трек, чтобы первое включение было без задержки. */
     void prepare(String songId) {
         if (!enabled() || songId == null) return;
-        if (cache.containsKey(songId) || !loading.add(songId)) return;
+        synchronized (cache) {
+            if (cache.containsKey(songId) || !loading.add(songId)) return;
+        }
         decoder.submit(() -> {
             framesOf(songId);
             loading.remove(songId);
@@ -146,19 +151,25 @@ final class VoiceMusic {
     }
 
     private List<byte[]> framesOf(String songId) {
-        List<byte[]> ready = cache.get(songId);
+        return framesOf(songId, 0);
+    }
+
+    private synchronized List<byte[]> framesOf(String songId, int level) {
+        String key = level == 0 ? songId : songId + ".wear" + level;
+        List<byte[]> ready;
+        synchronized (cache) { ready = cache.get(key); }
         if (ready != null) return ready;
         MusicSongs.Song song = songs.byId(songId);
         if (song == null || !song.fileExists()) return null;
-        Path target = pack.voiceDir().resolve(songId + ".opus");
+        Path target = pack.voiceDir().resolve(key + ".opus");
         Path work = plugin.getDataFolder().toPath().resolve("music").resolve("tmp");
-        Path opus = MusicOpus.ensure(pack, song.file(), target, work);
+        Path opus = MusicOpus.ensure(pack, song.file(), target, work, level);
         if (opus == null) return null;
         try {
             List<byte[]> frames = MusicOpus.frames(opus);
             if (frames.isEmpty()) return null;
             synchronized (cache) {
-                cache.put(songId, frames);
+                cache.put(key, frames);
             }
             return frames;
         } catch (Exception error) {

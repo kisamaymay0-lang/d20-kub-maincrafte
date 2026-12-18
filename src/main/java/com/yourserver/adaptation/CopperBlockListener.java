@@ -530,6 +530,14 @@ public class CopperBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockInteract(PlayerInteractEvent event) {
+        if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getClickedBlock() != null
+                && event.getPlayer().getInventory().getItemInMainHand().getType().isAir()) {
+            DiscSession session = discSessions.get(getBlockKey(event.getClickedBlock()));
+            if (session != null && session.playing && session.audio.wear > 0) {
+                session.audio.repairTicks = 200;
+                session.audio.wear = 0;
+            }
+        }
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
@@ -1076,10 +1084,21 @@ public class CopperBlockListener implements Listener {
             playDiscSound(session);
         }
 
+        if (session.audio.repairTicks > 0) session.audio.repairTicks -= 2;
         session.elapsedTicks += 2;
         session.particleTicks += 2;
         if (session.particleTicks >= 20) {
             session.particleTicks = 0;
+            updateWear(session, block);
+            int wear = session.audio.wear;
+            if (wear > 0 && ThreadLocalRandom.current().nextInt(16) < wear * wear) {
+                Location at = session.loc.clone().add(0.5, 1.1, 0.5);
+                world.playSound(at, "minecraft:block.fire.ambient", SoundCategory.RECORDS, 0.07f * wear, 1.7f);
+                if (wear == 3 && ThreadLocalRandom.current().nextInt(4) == 0) {
+                    world.spawnParticle(Particle.ELECTRIC_SPARK, at, 6, 0.25, 0.15, 0.25, 0.04);
+                    world.playSound(at, "minecraft:block.redstone_torch.burnout", SoundCategory.RECORDS, 0.3f, 1.4f);
+                }
+            }
             // NOTE, как у проигрывателя: одна цветная нота в секунду,
             // только пока трек действительно играет и блок запитан.
             world.spawnParticle(
@@ -1180,6 +1199,26 @@ public class CopperBlockListener implements Listener {
         discSessions.remove(session.key, session);
     }
 
+    private void updateWear(DiscSession session, Block block) {
+        int wear = CopperNoteStages.clamp(CraftEngineCopper.stageAt(block)) - 1;
+        if (wear > 0 && !isWaxed(session.key) && block.getWorld().hasStorm()
+                && block.getY() >= block.getWorld().getHighestBlockYAt(block.getLocation())) {
+            wear = Math.min(3, wear + 1);
+        }
+        session.audio.wear = session.audio.repairTicks > 0 ? 0 : wear;
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void onCopperLightning(org.bukkit.event.weather.LightningStrikeEvent event) {
+        if (event.getLightning().isEffect()) return;
+        Block hit = event.getLightning().getLocation().getBlock();
+        for (Block block : java.util.List.of(hit, hit.getRelative(0, -1, 0))) {
+            if (CraftEngineCopper.stageAt(block) > 1 && !isWaxed(getBlockKey(block))) {
+                advanceStage(block, CopperNoteStages.FIRST);
+            }
+        }
+    }
+
     private void playDiscSound(DiscSession session) {
         World world = session.loc.getWorld();
         DiscTracks.Track track = session.track;
@@ -1188,15 +1227,18 @@ public class CopperBlockListener implements Listener {
             return;
         }
 
-        float volume = musicPack == null ? 4.0f : (float) musicPack.volume();
-        double range = musicPack == null ? DISC_RANGE : musicPack.range();
+        updateWear(session, session.loc.getBlock());
+        // Половина базовой дальности, в том числе для существующих конфигов.
+        // У клиента Minecraft дальность затухания также зависит от громкости.
+        float volume = (musicPack == null ? 4.0f : (float) musicPack.volume()) * 0.5f;
+        double range = (musicPack == null ? DISC_RANGE : musicPack.range()) * 0.5;
 
         // Своя музыка через голосовой чат: пак не нужен, звук идёт кадрами.
         if (track.custom() && voiceMusic != null && voiceMusic.enabled()) {
             String songId = VoiceMusic.songIdOf(track);
             if (songId != null) {
                 voiceMusic.play(session.id, session.loc.clone().add(0.5, 1.0, 0.5), songId,
-                        (int) Math.round(range));
+                        (int) Math.round(range), session.audio);
                 return;
             }
         }
@@ -2083,6 +2125,7 @@ public class CopperBlockListener implements Listener {
     }
 
     private static class DiscSession {
+        final CopperAudio audio = new CopperAudio();
 
         final Location loc;
         final String key;

@@ -24,6 +24,10 @@ final class MusicOpus {
 
     /** Перекодировать что угодно в Ogg Opus по 20 мс. Возвращает файл или {@code null}. */
     static Path ensure(MusicPack pack, Path source, Path target, Path workDir) {
+        return ensure(pack, source, target, workDir, 0);
+    }
+
+    static Path ensure(MusicPack pack, Path source, Path target, Path workDir, int level) {
         if (target == null) return null;
         try {
             if (Files.isRegularFile(target)
@@ -35,7 +39,7 @@ final class MusicOpus {
             String ffmpeg = MusicTools.ensure(pack, MusicTools.Tool.FFMPEG);
             Path log = workDir.resolve("opus-" + System.nanoTime() + ".log");
             Process process = new ProcessBuilder(ffmpeg, "-y", "-i", source.toString(),
-                    "-vn", "-c:a", "libopus", "-b:a", "64k", "-ar", "48000", "-ac", "2",
+                    "-vn", "-af", CopperAudio.filter(level), "-c:a", "libopus", "-b:a", "64k", "-ar", "48000", "-ac", "2",
                     "-frame_duration", "20", "-application", "audio",
                     "-f", "ogg", target.toString())
                     .redirectErrorStream(true)
