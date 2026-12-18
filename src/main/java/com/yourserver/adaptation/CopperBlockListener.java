@@ -679,9 +679,27 @@ public class CopperBlockListener implements Listener {
         if (!(event.getView().getTopInventory().getHolder() instanceof CopperHolder)) {
             return;
         }
-        if (event.isShiftClick() && event.getRawSlot() >= event.getView().getTopInventory().getSize()
-                && Cassette.is(event.getCurrentItem())) {
+        Inventory inventory = event.getView().getTopInventory();
+        if (event.isShiftClick() && event.getRawSlot() >= inventory.getSize()) {
             event.setCancelled(true);
+            ItemStack source = event.getCurrentItem();
+            if (source == null || source.getType().isAir()) return;
+            int target = TIMER_SLOT;
+            if (getSlot(inventory.getContents(), target) != null) {
+                target = -1;
+                for (int slot = 0; slot < inventory.getSize(); slot++) {
+                    if (slot == TIMER_SLOT || blockedSlots.contains(slot)) continue;
+                    ItemStack existing = inventory.getItem(slot);
+                    if (existing == null || existing.getType().isAir()) {
+                        target = slot;
+                        break;
+                    }
+                }
+            }
+            if (target < 0) return;
+            inventory.setItem(target, source.clone());
+            event.setCurrentItem(null);
+            queueInventorySave(inventory);
             return;
         }
         if (blockedSlots.contains(event.getRawSlot())
@@ -689,7 +707,6 @@ public class CopperBlockListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        Inventory inventory = event.getView().getTopInventory();
         if (event.getRawSlot() >= 0 && (event.getRawSlot() < inventory.getSize() || event.isShiftClick())) {
             queueInventorySave(inventory);
         }
@@ -1106,8 +1123,7 @@ public class CopperBlockListener implements Listener {
             }
             session.jamTicks -= 2;
             if (session.jamTicks == 0) {
-                if (cassetteWear(session, block) > 0) failCassette(session, timerItem, session.fault);
-                else playDiscSound(session);
+                failCassette(session, timerItem, session.fault);
             }
             return;
         }
@@ -1243,8 +1259,9 @@ public class CopperBlockListener implements Listener {
         Block block = session.loc.getBlock();
         updateWear(session, block);
         var rng = ThreadLocalRandom.current();
-        session.fault = CassetteFault.startup(session.audio.repairTicks > 0 ? 0 : cassetteWear(session, block),
-                rng.nextInt(100), rng.nextInt(100));
+        session.fault = Cassette.isRecorded(session.item) && session.audio.repairTicks == 0
+                ? CassetteFault.startup(cassetteWear(session, block), rng.nextInt(100), rng.nextInt(100))
+                : CassetteFault.NONE;
         if (session.fault == CassetteFault.NONE) playDiscSound(session);
         else session.jamTicks = 16;
     }
