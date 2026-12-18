@@ -13,6 +13,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.title.Title;
+import net.kyori.adventure.title.TitlePart;
 import java.time.Duration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -334,6 +335,7 @@ final class Cigarette implements Listener {
             sugarTicker.cancel();
             sugarTicker = null;
         }
+        smokeStarts.clear();
         sugarSessions.clear();
         cardiacArrestVictims.clear();
         for (Smoke flow : smoke.values()) {
@@ -952,6 +954,7 @@ final class Cigarette implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
+        smokeStarts.remove(id);
         sugarSessions.remove(id);
         cardiacArrestVictims.remove(id);
         puffs.remove(id);
@@ -1199,6 +1202,7 @@ final class Cigarette implements Listener {
 
     private void tickEffects() {
         tickSugar();
+        if (!smokeStarts.isEmpty()) tickSmokeOverlay();
     }
 
     private void tickSugar() {
@@ -1339,6 +1343,7 @@ final class Cigarette implements Listener {
             Component msg = Component.text(player.getName() + " умер от остановки сердца");
             event.deathMessage(msg);
         }
+        smokeStarts.remove(player.getUniqueId());
         sugarSessions.remove(player.getUniqueId());
         Puff puff = puffs.remove(player.getUniqueId());
         if (puff != null) {
@@ -1347,11 +1352,32 @@ final class Cigarette implements Listener {
         }
     }
 
-    // 12 identical 120x800 strips at 4x title scale. Cancel 1px spacing to avoid seams.
-    private static final Title DEFOCUS = Title.title(
-            Component.text("\uE000\uE008".repeat(12))
-                    .font(Key.key("f8resurs", "defocus")).shadowColor(ShadowColor.none()),
-            Component.empty(), Title.Times.times(Duration.ofSeconds(6), Duration.ofSeconds(5), Duration.ofSeconds(4)));
+    // Each 10 fps frame in build_defocus.py is twelve adjacent bitmap glyphs.
+    private static final Component[] SMOKE_FRAMES = java.util.stream.IntStream.range(0, NAUSEA_DURATION_TICKS / 2)
+            .mapToObj(Cigarette::smokeFrame).toArray(Component[]::new);
+    private final Map<UUID, Integer> smokeStarts = new HashMap<>();
+
+    private static Component smokeFrame(int frame) {
+        StringBuilder glyphs = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            glyphs.append((char) (0xE100 + frame * 12 + i)).append('\uE008');
+        }
+        return Component.text(glyphs.toString()).font(Key.key("f8resurs", "defocus"))
+                .shadowColor(ShadowColor.none());
+    }
+
+    private void tickSmokeOverlay() {
+        int now = Bukkit.getCurrentTick();
+        smokeStarts.entrySet().removeIf(entry -> {
+            int age = now - entry.getValue();
+            if (age >= NAUSEA_DURATION_TICKS) return true;
+            if (age <= 0 || age % 2 != 0) return false;
+            Player viewer = Bukkit.getPlayer(entry.getKey());
+            if (viewer == null || viewer.isDead()) return true;
+            viewer.sendTitlePart(TitlePart.TITLE, SMOKE_FRAMES[age / 2]);
+            return false;
+        });
+    }
 
     /** Считает только реально потраченные палочки; нет фонового опроса или задачи на игрока. */
     private void countSmokingBars(Player player, int spent) {
@@ -1359,7 +1385,10 @@ final class Cigarette implements Listener {
         SmokingWindow window = smokingWindows.computeIfAbsent(id, ignored -> new SmokingWindow());
         if (window.add(Bukkit.getCurrentTick(), spent)) {
             smokingWindows.remove(id);
-            player.showTitle(DEFOCUS);
+            smokeStarts.put(id, Bukkit.getCurrentTick());
+            // Alpha is baked into each frame. A short fallback lifetime avoids stuck overlays.
+            player.showTitle(Title.title(SMOKE_FRAMES[0], Component.empty(),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(350), Duration.ZERO)));
             // amplifier 0 = тошнота I; флаги выключают частицы и значок эффекта.
             player.addPotionEffect(new PotionEffect(
                     PotionEffectType.NAUSEA,
