@@ -97,7 +97,7 @@ final class VoiceMusic {
         if (!enabled() || songId == null) return;
         Object token = new Object();
         active.put(sessionId, token);
-        int level = audio.wear;
+        int level = audio.filterLevel;
         decoder.submit(() -> {
             List<byte[]> frames = framesOf(songId);
             if (frames == null || frames.isEmpty()) return;

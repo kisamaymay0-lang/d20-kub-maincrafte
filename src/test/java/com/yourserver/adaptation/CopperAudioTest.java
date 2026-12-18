@@ -5,6 +5,27 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CopperAudioTest {
+    @Test void restartEndsRepairAndRestoresFilteredFrames() {
+        var audio = new CopperAudio();
+        audio.repairTicks = 200;
+        audio.refresh(3);
+        var clean = java.util.List.of(new byte[]{1}, new byte[]{2});
+        var aged = java.util.List.of(new byte[]{3}, new byte[]{4});
+        var stream = audio.playback(clean, aged, audio.filterLevel);
+        assertSame(clean.get(0), stream.get(0));
+        audio.resetRepair();
+        assertEquals(0, audio.repairTicks);
+        assertSame(aged.get(1), stream.get(1));
+    }
+
+    @Test void longSilenceOnlyOnFullyOxidizedCopper() {
+        for (int mode = 0; mode <= 4; mode++) {
+            int count = 0;
+            for (int roll = 0; roll < 100; roll++) if (CopperAudio.longSilence(mode, roll)) count++;
+            assertEquals(mode == 4 ? 4 : 0, count);
+        }
+    }
+
     @Test void firstGlitchFollowsWearSchedule() {
         var frames = IntStream.range(0, 1400).mapToObj(i -> new byte[]{(byte)i}).toList();
         int[] min = {1400, 750, 150, 75};

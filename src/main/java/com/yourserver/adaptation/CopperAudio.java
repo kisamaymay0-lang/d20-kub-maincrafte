@@ -9,6 +9,22 @@ final class CopperAudio {
     volatile int wear;
     volatile boolean fullyOxidized;
     int repairTicks;
+    int filterLevel;
+
+    void refresh(int level) {
+        // Prepare the oxidized stream even when a temporary repair masks it.
+        filterLevel = level;
+        wear = repairTicks > 0 ? 0 : level;
+    }
+
+    void resetRepair() {
+        repairTicks = 0;
+        wear = filterLevel;
+    }
+
+    static boolean longSilence(int mode, int roll) {
+        return mode == 4 && roll < 4;
+    }
 
     static String filter(int level) {
         return switch (level) {
@@ -45,7 +61,7 @@ final class CopperAudio {
                 intermittent = roll >= 30 && roll < 50;
                 slice = rng.nextInt(2, 7);
                 if (mute) {
-                    end = frame + rng.nextInt(3, 16);
+                    end = frame + (longSilence(mode, roll) ? rng.nextInt(30, 51) : rng.nextInt(3, 16));
                 } else if (intermittent) {
                     slice = rng.nextInt(2, 5);
                     end = frame + slice * 2 * rng.nextInt(2, 4);
