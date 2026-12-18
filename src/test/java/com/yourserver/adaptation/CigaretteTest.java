@@ -63,24 +63,24 @@ final class CigaretteTest {
     }
 
     @Test
-    void тошнотаВыдаётсяПриШестидесятиЧетырёхПалочкахЗаСкользящуюМинуту() {
+    void тошнотаВыдаётсяПриТридцатиДвухПалочкахЗаСкользящуюМинуту() {
         Cigarette.SmokingWindow window = new Cigarette.SmokingWindow();
-        assertEquals(false, window.add(0, 32));
-        assertEquals(false, window.add(Cigarette.SMOKING_WINDOW_TICKS - 1, 31));
+        assertEquals(false, window.add(0, 16));
+        assertEquals(false, window.add(Cigarette.SMOKING_WINDOW_TICKS - 1, 15));
         assertEquals(true, window.add(Cigarette.SMOKING_WINDOW_TICKS - 1, 1));
         assertEquals(0, window.barsWithinWindow(), "после порога окно сбрасывается");
-        assertEquals(Cigarette.NAUSEA_THRESHOLD_BARS, 64);
+        assertEquals(Cigarette.NAUSEA_THRESHOLD_BARS, 32);
         assertEquals(Cigarette.NAUSEA_DURATION_TICKS, 300, "эффект длится 15 секунд");
     }
 
     @Test
     void стараяТягаНеУчитываетсяЗаПределамиОднойМинуты() {
         Cigarette.SmokingWindow window = new Cigarette.SmokingWindow();
-        assertEquals(false, window.add(0, 32));
-        assertEquals(false, window.add(Cigarette.SMOKING_WINDOW_TICKS, 32),
+        assertEquals(false, window.add(0, 16));
+        assertEquals(false, window.add(Cigarette.SMOKING_WINDOW_TICKS, 16),
                 "ровно через минуту первая тяга уже не учитывается");
-        assertEquals(32, window.barsWithinWindow());
-        assertEquals(true, window.add(Cigarette.SMOKING_WINDOW_TICKS + 1, 32),
+        assertEquals(16, window.barsWithinWindow());
+        assertEquals(true, window.add(Cigarette.SMOKING_WINDOW_TICKS + 1, 16),
                 "вторая тяга остаётся внутри скользящего окна");
     }
 

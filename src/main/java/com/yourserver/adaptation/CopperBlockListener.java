@@ -1252,6 +1252,7 @@ public class CopperBlockListener implements Listener {
             session.playing = false;
         }
 
+        if (voiceMusic != null) voiceMusic.stop(session.id);
         markCassetteBlock(session, false);
         // Только свою сессию: иначе старая задача снимала бы с учёта новую.
         discSessions.remove(session.key, session);
