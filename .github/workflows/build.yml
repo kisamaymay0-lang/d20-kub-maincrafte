@@ -152,3 +152,20 @@ jobs:
           target/*.jar
           docs/f8resurspack-fixed.zip
           docs/craftengine-blocks/**
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: f8-plugin-10.39
+      - name: Publish direct plugin download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/*.jar f8-plugin.jar
+          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
