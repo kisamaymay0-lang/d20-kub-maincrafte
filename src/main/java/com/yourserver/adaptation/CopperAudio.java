@@ -26,25 +26,38 @@ final class CopperAudio {
             boolean intermittent;
 
             // One packet is 20 ms. Schedule by playback position, not server ticks.
-            private void breakdown(int frame) {
+            private int interval(int mode) {
+                var rng = ThreadLocalRandom.current();
+                return switch (mode) {
+                    case 1 -> rng.nextInt(750, 1251);
+                    case 2 -> rng.nextInt(150, 301);
+                    case 3 -> rng.nextInt(75, 151); // Weather boost, not fully oxidized.
+                    case 4 -> rng.nextInt(25, 76);
+                    default -> 0;
+                };
+            }
+
+            private void breakdown(int frame, int mode) {
                 var rng = ThreadLocalRandom.current();
                 int roll = rng.nextInt(100);
                 start = frame;
                 mute = roll < 30;
                 intermittent = roll >= 30 && roll < 50;
+                slice = rng.nextInt(2, 7);
                 if (mute) {
-                    end = frame + rng.nextInt(15, 91);
+                    end = frame + rng.nextInt(3, 16);
                 } else if (intermittent) {
-                    slice = rng.nextInt(5, 11);
-                    end = frame + slice * 2 * rng.nextInt(3, 6);
-                } else if (roll >= 93) {
-                    slice = rng.nextInt(20, 23);
-                    end = frame + rng.nextInt(200, 251);
+                    slice = rng.nextInt(2, 5);
+                    end = frame + slice * 2 * rng.nextInt(2, 4);
+                } else if (mode == 4 && roll >= 98) {
+                    end = frame + rng.nextInt(100, 151);
+                } else if (mode == 4 && roll >= 93) {
+                    end = frame + rng.nextInt(35, 61);
                 } else {
-                    slice = rng.nextInt(4, 23);
-                    end = frame + slice * rng.nextInt(3, Math.min(9, 150 / slice) + 1);
+                    end = frame + slice * rng.nextInt(slice == 2 ? 3 : 2, 6);
                 }
-                nextFault = Math.max(frame + rng.nextInt(100, 201), end + 25);
+                // Always leave a clean stretch after a longer jam.
+                nextFault = Math.max(frame + interval(mode), end + 10);
             }
 
             boolean mute;
@@ -57,30 +70,19 @@ final class CopperAudio {
                 if (mode != previousMode) {
                     previousMode = mode;
                     end = 0;
-                    nextFault = mode == 4 ? i + ThreadLocalRandom.current().nextInt(100, 201) : -1;
+                    nextFault = i + interval(mode);
                 }
                 if (current == 0) {
                     return clean.get(i);
                 }
-                var random = ThreadLocalRandom.current();
-                if (mode == 4) {
-                    if (i >= nextFault) breakdown(i);
-                    if (i < end) {
-                        if (mute) return silence;
-                        if (intermittent) {
-                            if (((i - start) / slice) % 2 == 0) return silence;
-                        } else {
-                            i = start + (i - start) % slice;
-                        }
-                    }
-                } else if (i >= end && random.nextInt(1500 / current) == 0) {
-                    start = i;
-                    mute = current == 1 || random.nextBoolean();
-                    end = i + (mute ? random.nextInt(5, 12 * current + 1) : 36);
-                }
-                if (mode != 4 && i < end) {
+                if (i >= nextFault) breakdown(i, mode);
+                if (i < end) {
                     if (mute) return silence;
-                    i = start + (i - start) % 12;
+                    if (intermittent) {
+                        if (((i - start) / slice) % 2 == 0) return silence;
+                    } else {
+                        i = start + (i - start) % slice;
+                    }
                 }
                 return current == level && i < aged.size() ? aged.get(i) : clean.get(i);
             }
