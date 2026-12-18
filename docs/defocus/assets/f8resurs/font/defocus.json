@@ -1,0 +1,19 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\ue008": -1
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/effects/defocus.png",
+      "height": 600,
+      "ascent": 297,
+      "chars": [
+        "\ue000\ue001\ue002\ue003\ue004\ue005\ue006\ue007"
+      ]
+    }
+  ]
+}
