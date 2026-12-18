@@ -320,7 +320,7 @@ public class Shaker implements Listener {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return;
 
-        meta.itemName(Component.text("Шейкер", NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        meta.itemName(Component.text("Шейкер", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
         meta.displayName(null);
         meta.setItemModel(open ? MODEL_OPEN_KEY : MODEL_CLOSE_KEY);
 

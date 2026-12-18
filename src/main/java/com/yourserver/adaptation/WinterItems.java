@@ -8,7 +8,6 @@ import io.papermc.paper.datacomponent.item.UseCooldown;
 import org.bukkit.inventory.RecipeChoice;
 import java.util.ArrayList;
 import java.util.Objects;
-import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -17,8 +16,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.PotionMeta;
-import org.bukkit.potion.PotionType;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -33,9 +30,6 @@ final class WinterItems {
         DEPLETED("depleted_rime", "Опустошённая изморозь", Material.COD),
         ROE("ice_caviar", "Ледяная икра", Material.LIGHT_BLUE_DYE),
         SANDWICH("ice_caviar_sandwich", "Бутерброд с ледяной икрой", Material.BREAD),
-        RIME_POTION("rime_potion", "Зелье Изморози", Material.POTION),
-        RIME_POTION_SPLASH("rime_potion_splash", "Взрывное зелье Изморози", Material.SPLASH_POTION),
-        RIME_POTION_LINGERING("rime_potion_lingering", "Туманное зелье Изморози", Material.LINGERING_POTION),
         CLAW("crab_claw", "Клешня краба", Material.PRISMARINE_SHARD);
         final String id, title;
         final Material material;
@@ -58,11 +52,7 @@ final class WinterItems {
         meta.itemName(ProfileItems.text(kind.title, WinterRules.titleColor(kind.name())).decoration(TextDecoration.ITALIC, false));
         String description = description(kind);
         meta.lore(List.of(ProfileItems.text(description, NamedTextColor.GRAY)));
-        if (!isRimePotion(kind)) meta.setItemModel(new NamespacedKey("f8resurs", kind.id));
-        if (isRimePotion(kind) && meta instanceof PotionMeta potion) {
-            potion.setBasePotionType(PotionType.WATER);
-            potion.setColor(Color.fromRGB(128, 205, 255));
-        }
+        meta.setItemModel(new NamespacedKey("f8resurs", kind.id));
         meta.getPersistentDataContainer().set(kindKey, PersistentDataType.STRING, kind.name());
         if (kind == Kind.TOOL) {
             Damageable damage = (Damageable) meta;
@@ -82,10 +72,6 @@ final class WinterItems {
         return item;
     }
 
-    static boolean isRimePotion(Kind kind) {
-        return kind == Kind.RIME_POTION || kind == Kind.RIME_POTION_SPLASH
-                || kind == Kind.RIME_POTION_LINGERING;
-    }
 
     private static String description(Kind kind) {
         return switch (kind) {
@@ -93,7 +79,6 @@ final class WinterItems {
             case RAW, DEPLETED -> "Рыба с неведомых земель.";
             case ROE -> "Добывается из Изморози (shift + ПКМ)";
             case SANDWICH -> "Сытный, как золотая морковка";
-            case RIME_POTION, RIME_POTION_SPLASH, RIME_POTION_LINGERING -> "Замораживает игрока на 15 секунд.";
             case CLAW -> "Особый предмет рыбалки в болотах.";
         };
     }

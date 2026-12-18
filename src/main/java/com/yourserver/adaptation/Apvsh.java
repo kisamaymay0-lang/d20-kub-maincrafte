@@ -112,7 +112,7 @@ public final class Apvsh implements Listener {
     }
 
     public static boolean isAllowedFilling(Material material) {
-        return material == Material.GUNPOWDER || material == Material.SUGAR || material == Material.PRISMARINE_CRYSTALS;
+        return material == Material.GUNPOWDER || material == Material.SUGAR;
     }
 
     /** Слот для наполняемого предмета (бумага) во втором ряду (индекс 16). */
@@ -216,11 +216,7 @@ public final class Apvsh implements Listener {
         ItemStack item = new ItemStack(Material.NOTE_BLOCK);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.itemName(Component.text("АПВШ", NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
-            meta.lore(List.of(
-                    Component.text("Аппарат для создания и наполнения сигарет", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                    Component.text("Поставьте и нажмите ПКМ, чтобы открыть меню", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)
-            ));
+            meta.itemName(Component.text("АПВШ", NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false));
             meta.setItemModel(new NamespacedKey("f8resurs", "apvsh"));
             meta.getPersistentDataContainer().set(apvshBlockKey, PersistentDataType.BYTE, (byte) 1);
             item.setItemMeta(meta);
@@ -406,7 +402,6 @@ public final class Apvsh implements Listener {
 
         int totalGunpowder = 0;
         int totalSugar = 0;
-        int totalPrismarine = 0;
         for (int s : FILLING_SLOTS) {
             ItemStack filling = inv.getItem(s);
             if (filling != null) {
@@ -414,13 +409,13 @@ public final class Apvsh implements Listener {
                     totalGunpowder += filling.getAmount();
                 } else if (filling.getType() == Material.SUGAR) {
                     totalSugar += filling.getAmount();
-                } else if (filling.getType() == Material.PRISMARINE_CRYSTALS) {
-                    totalPrismarine += filling.getAmount();
+                } else if (!filling.getType().isAir()) {
+                    return false;
                 }
             }
         }
 
-        if (totalGunpowder <= 0 && totalSugar <= 0 && totalPrismarine <= 0) {
+        if (totalGunpowder <= 0 && totalSugar <= 0) {
             return false;
         }
 
@@ -437,7 +432,7 @@ public final class Apvsh implements Listener {
         }
 
         // 3. Создаём готовую сигарету с начинкой
-        ItemStack cigarette = Cigarette.createWithFilling(totalGunpowder, totalSugar, totalPrismarine);
+        ItemStack cigarette = Cigarette.createWithFilling(totalGunpowder, totalSugar);
         inv.setItem(PAPER_SLOT, cigarette);
 
         // 4. Проигрываем звук удара наковальни

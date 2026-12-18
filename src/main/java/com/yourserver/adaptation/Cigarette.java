@@ -27,9 +27,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
-import org.bukkit.entity.Dolphin;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -56,8 +53,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
@@ -67,7 +62,6 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -115,14 +109,8 @@ final class Cigarette implements Listener {
     static final NamespacedKey FILLING_GUNPOWDER = new NamespacedKey("f8-plugin", "cigarette_filling_gunpowder");
     /** Невидимое количество сахара в начинке сигареты. */
     static final NamespacedKey FILLING_SUGAR = new NamespacedKey("f8-plugin", "cigarette_filling_sugar");
-    /** Невидимое количество кристаллов призмарина в начинке сигареты. */
-    static final NamespacedKey FILLING_PRISMARINE = new NamespacedKey("f8-plugin", "cigarette_filling_prismarine");
     /** Порог передоза пороха (больше 4, т.е. 5+ пороха — взрыв крипера). */
     static final int GUNPOWDER_OVERDOSE_THRESHOLD = 5;
-    /** Порог кристаллов призмарина для получения тошноты I (5+ кристаллов). */
-    static final int PRISMARINE_NAUSEA_THRESHOLD = 5;
-    /** Длительность эффектов призмарина: 4 секунды за каждую потраченную палочку затяжки. */
-    static final int PRISMARINE_SECONDS_PER_BAR = 4;
 
     record SugarTier(
             int speedAmplifier,
@@ -247,11 +235,8 @@ final class Cigarette implements Listener {
     private final Set<UUID> cardiacArrestVictims = new HashSet<>();
     private BukkitTask sugarTicker;
 
-    /** Активные эффекты призмарина и галлюцинации. */
-    private final Map<UUID, PrismarineSession> prismarineSessions = new HashMap<>();
-    private final List<HallucinationEntity> hallucinations = new ArrayList<>();
-
     /** Зависимость: один отложенный переход на игрока, активные сообщения — общая задача. */
+    private final NamespacedKey elapsedKey = new NamespacedKey("f8-plugin", "withdrawal_elapsed");
     private final Map<UUID, AddictionState> addictions = new HashMap<>();
     private final Set<UUID> warningPlayers = new HashSet<>();
     private BukkitTask withdrawalMessagesTicker;
@@ -310,88 +295,6 @@ final class Cigarette implements Listener {
         }
     }
 
-    static final NamedTextColor[] DOLPHIN_COLORS = {
-            NamedTextColor.LIGHT_PURPLE,
-            NamedTextColor.AQUA,
-            NamedTextColor.YELLOW,
-            NamedTextColor.GREEN,
-            NamedTextColor.GOLD,
-            NamedTextColor.DARK_PURPLE,
-            NamedTextColor.BLUE,
-            NamedTextColor.RED
-    };
-
-    private static String dolphinTeamName(NamedTextColor color) {
-        String name = "apvsh_d_" + color.toString().toLowerCase();
-        return name.length() > 16 ? name.substring(0, 16) : name;
-    }
-
-    private static final class PrismarineSession {
-        private int remainingTicks;
-        private final int crystalCount;
-        private int creatureCooldown;
-
-        PrismarineSession(int remainingTicks, int crystalCount) {
-            this.remainingTicks = remainingTicks;
-            this.crystalCount = crystalCount;
-            this.creatureCooldown = ThreadLocalRandom.current().nextInt(15, 45);
-        }
-    }
-
-    private static final class HallucinationEntity {
-        final Entity entity;
-        final Player player;
-        final String teamName;
-        double posX;
-        double posY;
-        double posZ;
-        final double velocityX;
-        final double velocityZ;
-        double pitchPhase;
-        final double pitchSpeed;
-        final float yaw;
-        int lifeTicks;
-
-        HallucinationEntity(Entity entity, Player player, String teamName,
-                            double posX, double posY, double posZ,
-                            double velocityX, double velocityZ,
-                            float yaw, int lifeTicks) {
-            this.entity = entity;
-            this.player = player;
-            this.teamName = teamName;
-            this.posX = posX;
-            this.posY = posY;
-            this.posZ = posZ;
-            this.velocityX = velocityX;
-            this.velocityZ = velocityZ;
-            this.pitchPhase = ThreadLocalRandom.current().nextDouble(0, 2 * Math.PI);
-            this.pitchSpeed = ThreadLocalRandom.current().nextDouble(0.025, 0.055);
-            this.yaw = yaw;
-            this.lifeTicks = lifeTicks;
-        }
-    }
-
-    private static void removeHallucination(HallucinationEntity h) {
-        if (h.entity != null) {
-            if (h.teamName != null) {
-                try {
-                    Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-                    Team team = scoreboard.getTeam(h.teamName);
-                    if (team != null) {
-                        team.removeEntry(h.entity.getUniqueId().toString());
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-            try {
-                if (h.entity.isValid()) {
-                    h.entity.remove();
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-    }
-
     private static final class AddictionState {
         /** 0 — отсчёт суток; 1..3 — стадии ломки. */
         private int stage;
@@ -409,6 +312,7 @@ final class Cigarette implements Listener {
                 WITHDRAWAL_STAGE_TICKS);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, PERIOD, PERIOD);
+        Bukkit.getOnlinePlayers().forEach(this::resumeAddiction);
         sugarTicker = Bukkit.getScheduler().runTaskTimer(plugin, this::tickEffects, 1L, 1L);
     }
 
@@ -423,21 +327,6 @@ final class Cigarette implements Listener {
             sugarTicker = null;
         }
         sugarSessions.clear();
-        for (HallucinationEntity h : hallucinations) {
-            removeHallucination(h);
-        }
-        hallucinations.clear();
-        prismarineSessions.clear();
-        try {
-            Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-            for (NamedTextColor color : DOLPHIN_COLORS) {
-                Team team = scoreboard.getTeam(dolphinTeamName(color));
-                if (team != null) {
-                    team.unregister();
-                }
-            }
-        } catch (Throwable ignored) {
-        }
         cardiacArrestVictims.clear();
         for (Smoke flow : smoke.values()) {
             flow.stop();
@@ -456,6 +345,7 @@ final class Cigarette implements Listener {
         for (Map.Entry<UUID, AddictionState> entry : addictions.entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null) {
+                saveAddiction(player, entry.getValue());
                 clearWithdrawalEffects(player, entry.getValue());
                 if (entry.getValue().stage > 0) {
                     player.sendActionBar(Component.empty());
@@ -516,44 +406,30 @@ final class Cigarette implements Listener {
         return Variant.BIG;
     }
 
-    /** Создаёт сигарету с заданной начинкой кристаллов призмарина. */
-    static ItemStack createWithPrismarine(int prismarine) {
-        return createWithFilling(0, 0, prismarine);
-    }
-
     /** Создаёт сигарету с заданной начинкой пороха. Модель выбирается по количеству пороха. */
     static ItemStack createWithGunpowder(int gunpowder) {
-        return createWithFilling(gunpowder, 0, 0);
+        return createWithFilling(gunpowder, 0);
     }
 
     /** Создаёт сигарету с заданной начинкой сахара. */
     static ItemStack createWithSugar(int sugar) {
-        return createWithFilling(0, sugar, 0);
+        return createWithFilling(0, sugar);
     }
 
     /** Создаёт сигарету с заданной начинкой пороха и сахара. Модель выбирается по суммарной начинке. */
     static ItemStack createWithFilling(int gunpowder, int sugar) {
-        return createWithFilling(gunpowder, sugar, 0);
-    }
-
-    /** Создаёт сигарету с заданной начинкой пороха, сахара и призмарина. Модель выбирается по суммарной начинке. */
-    static ItemStack createWithFilling(int gunpowder, int sugar, int prismarine) {
-        int total = gunpowder + sugar + prismarine;
+        int total = gunpowder + sugar;
         Variant variant = variantForFilling(total > 0 ? total : 1);
-        return create(false, variant, gunpowder, sugar, prismarine);
+        return create(false, variant, gunpowder, sugar);
     }
 
     static ItemStack create(boolean lit, Variant variant, int gunpowder) {
-        return create(lit, variant, gunpowder, 0, 0);
+        return create(lit, variant, gunpowder, 0);
     }
 
     static ItemStack create(boolean lit, Variant variant, int gunpowder, int sugar) {
-        return create(lit, variant, gunpowder, sugar, 0);
-    }
-
-    static ItemStack create(boolean lit, Variant variant, int gunpowder, int sugar, int prismarine) {
         ItemStack item = create(lit, variant);
-        if (gunpowder > 0 || sugar > 0 || prismarine > 0) {
+        if (gunpowder > 0 || sugar > 0) {
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
                 if (gunpowder > 0) {
@@ -561,9 +437,6 @@ final class Cigarette implements Listener {
                 }
                 if (sugar > 0) {
                     meta.getPersistentDataContainer().set(FILLING_SUGAR, PersistentDataType.INTEGER, sugar);
-                }
-                if (prismarine > 0) {
-                    meta.getPersistentDataContainer().set(FILLING_PRISMARINE, PersistentDataType.INTEGER, prismarine);
                 }
                 item.setItemMeta(meta);
             }
@@ -586,15 +459,6 @@ final class Cigarette implements Listener {
             return 0;
         }
         Integer value = item.getItemMeta().getPersistentDataContainer().get(FILLING_SUGAR, PersistentDataType.INTEGER);
-        return value == null ? 0 : Math.max(0, value);
-    }
-
-    /** Сколько кристаллов призмарина содержится в сигарете. */
-    static int prismarineFilling(ItemStack item) {
-        if (!isCigarette(item)) {
-            return 0;
-        }
-        Integer value = item.getItemMeta().getPersistentDataContainer().get(FILLING_PRISMARINE, PersistentDataType.INTEGER);
         return value == null ? 0 : Math.max(0, value);
     }
 
@@ -843,8 +707,7 @@ final class Cigarette implements Listener {
         return variant(first) == variant(second)
                 && isLit(first) == isLit(second)
                 && gunpowderFilling(first) == gunpowderFilling(second)
-                && sugarFilling(first) == sugarFilling(second)
-                && prismarineFilling(first) == prismarineFilling(second);
+                && sugarFilling(first) == sugarFilling(second);
     }
 
     static int dropperBarsToSmoke(int available) {
@@ -1082,20 +945,16 @@ final class Cigarette implements Listener {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         sugarSessions.remove(id);
-        prismarineSessions.remove(id);
-        hallucinations.removeIf(h -> {
-            if (h.player.getUniqueId().equals(id)) {
-                removeHallucination(h);
-                return true;
-            }
-            return false;
-        });
         cardiacArrestVictims.remove(id);
         puffs.remove(id);
         stopInhaleSound(player);
         litAtTick.remove(id);
         smokingWindows.remove(id);
-        AddictionState addiction = addictions.get(id);
+        AddictionState addiction = addictions.remove(id);
+        if (addiction != null) {
+            cancelTransition(addiction);
+            saveAddiction(player, addiction);
+        }
         if (addiction != null && addiction.stage > 0) {
             clearWithdrawalEffects(player, addiction);
             player.sendActionBar(Component.empty());
@@ -1110,23 +969,37 @@ final class Cigarette implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
+        resumeAddiction(event.getPlayer());
+    }
+
+    private void saveAddiction(Player player, AddictionState state) {
+        player.getPersistentDataContainer().set(elapsedKey, PersistentDataType.INTEGER,
+                Bukkit.getCurrentTick() - state.lastSmokeTick);
+    }
+
+    private void resumeAddiction(Player player) {
+        var data = player.getPersistentDataContainer();
+        Integer elapsed = data.get(elapsedKey, PersistentDataType.INTEGER);
+        if (elapsed == null || addictions.containsKey(player.getUniqueId())) return;
+        data.remove(elapsedKey);
+        AddictionState state = new AddictionState();
+        state.lastSmokeTick = Bukkit.getCurrentTick() - elapsed;
+        addictions.put(player.getUniqueId(), state);
+        advanceAddiction(player.getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMilk(PlayerItemConsumeEvent event) {
+        if (event.getItem().getType() != Material.MILK_BUCKET) return;
         UUID id = event.getPlayer().getUniqueId();
-        for (HallucinationEntity h : hallucinations) {
-            if (h.entity != null && h.entity.isValid() && !h.player.getUniqueId().equals(id)) {
-                try {
-                    event.getPlayer().hideEntity(plugin, h.entity);
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        AddictionState addiction = addictions.get(id);
-        if (addiction == null) {
-            return;
-        }
-        if (addiction.stage >= 1 && addiction.stage <= 3) {
-            applyWithdrawalStage(event.getPlayer(), addiction);
-            startWithdrawalMessages(event.getPlayer(), addiction);
-        }
+        AddictionState state = addictions.get(id);
+        if (state == null) return;
+        cancelTransition(state);
+        state.lastSmokeTick -= 30 * 20;
+        // Vanilla milk clears potion effects after the event.
+        state.previousEffects.clear();
+        state.managedEffects.clear();
+        scheduleAddictionTransition(id, state, 1);
     }
 
     /** Запускает звук затяжки и повторяет короткую звуковую петлю, пока держат ПКМ. */
@@ -1276,10 +1149,6 @@ final class Cigarette implements Listener {
         if (sugar > 0) {
             applySugarEffects(player, sugar, spent);
         }
-        int prismarine = prismarineFilling(item);
-        if (prismarine > 0) {
-            applyPrismarineEffects(player, prismarine, spent);
-        }
         // Любая реальная затяжка начинает зависимость, если её ещё не было,
         // либо сбрасывает цикл после повторного курения.
         startOrResetAddiction(player);
@@ -1320,211 +1189,8 @@ final class Cigarette implements Listener {
         sugarSessions.put(id, new SugarSession(totalRemaining, lmb, walk, walkDuration, deathChance, nausea, wax, jerkTier));
     }
 
-    void applyPrismarineEffects(Player player, int prismarine, int spent) {
-        if (prismarine <= 0 || spent <= 0) {
-            return;
-        }
-        int durationTicks = spent * PRISMARINE_SECONDS_PER_BAR * 20; // 4 секунды за каждую палочку тяги
-        player.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING, durationTicks, 0, false, false, false), true);
-        if (prismarine >= PRISMARINE_NAUSEA_THRESHOLD) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, durationTicks, 0, false, false, false), true);
-        }
-        player.playSound(player.getLocation(), Sound.BLOCK_CONDUIT_AMBIENT, SoundCategory.PLAYERS, 0.45F, 1.25F);
-
-        UUID id = player.getUniqueId();
-        PrismarineSession existing = prismarineSessions.get(id);
-        int totalRemaining = (existing != null) ? Math.max(existing.remainingTicks, durationTicks) : durationTicks;
-        int totalCrystals = (existing != null) ? Math.max(existing.crystalCount, prismarine) : prismarine;
-        prismarineSessions.put(id, new PrismarineSession(totalRemaining, totalCrystals));
-    }
-
-    static int prismarineEffectDurationTicks(int spent) {
-        return spent * PRISMARINE_SECONDS_PER_BAR * 20;
-    }
-
-    static boolean hasPrismarineNausea(int crystals) {
-        return crystals >= PRISMARINE_NAUSEA_THRESHOLD;
-    }
-
     private void tickEffects() {
         tickSugar();
-        tickPrismarine();
-        tickHallucinations();
-    }
-
-    private void tickPrismarine() {
-        if (prismarineSessions.isEmpty()) {
-            return;
-        }
-        for (Iterator<Map.Entry<UUID, PrismarineSession>> it = prismarineSessions.entrySet().iterator(); it.hasNext(); ) {
-            Map.Entry<UUID, PrismarineSession> entry = it.next();
-            UUID id = entry.getKey();
-            Player player = Bukkit.getPlayer(id);
-            if (player == null || !player.isOnline() || player.isDead()) {
-                it.remove();
-                continue;
-            }
-            PrismarineSession session = entry.getValue();
-            session.remainingTicks--;
-            if (session.remainingTicks <= 0) {
-                it.remove();
-                continue;
-            }
-
-            if (player.getGameMode() == GameMode.SPECTATOR) {
-                continue;
-            }
-
-            int crystals = session.crystalCount;
-
-            // Шанс появления группы плывущих дельфинов (от 1 до 4)
-            session.creatureCooldown--;
-            if (session.creatureCooldown <= 0) {
-                int minCool = Math.max(40, 180 - Math.min(130, crystals * 5));
-                int maxCool = Math.max(minCool + 20, 260 - Math.min(180, crystals * 6));
-                session.creatureCooldown = ThreadLocalRandom.current().nextInt(minCool, maxCool + 1);
-
-                double spawnChance = Math.min(0.90, 0.30 + crystals * 0.03);
-                if (ThreadLocalRandom.current().nextDouble() < spawnChance) {
-                    spawnHallucinationPod(player, crystals);
-                }
-            }
-        }
-    }
-
-    private String assignDolphinColor(Entity entity, NamedTextColor color) {
-        try {
-            Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
-            String teamName = dolphinTeamName(color);
-            Team team = scoreboard.getTeam(teamName);
-            if (team == null) {
-                team = scoreboard.registerNewTeam(teamName);
-                team.color(color);
-            }
-            team.addEntry(entity.getUniqueId().toString());
-            entity.setGlowing(true);
-            return teamName;
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private void spawnHallucinationPod(Player player, int crystals) {
-        long countForPlayer = hallucinations.stream()
-                .filter(h -> h.player.getUniqueId().equals(player.getUniqueId()))
-                .count();
-        if (countForPlayer >= 10) {
-            return;
-        }
-
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        int maxGroup = Math.min(4, 1 + crystals / 2);
-        int groupSize = rnd.nextInt(1, maxGroup + 1);
-        groupSize = Math.min(groupSize, (int) (10 - countForPlayer));
-        if (groupSize <= 0) {
-            return;
-        }
-
-        // Общее направление течения для всей стаи
-        double currentAngle = rnd.nextDouble(0, 2 * Math.PI);
-        double baseSpeed = rnd.nextDouble(0.008, 0.015); // очень медленно: ~0.2 блока в секунду
-
-        // Центр спавна стаи в мировых координатах перед/вокруг игрока
-        Location eye = player.getEyeLocation();
-        double spawnDist = rnd.nextDouble(4.5, 7.5);
-        double spawnAngle = rnd.nextDouble(0, 2 * Math.PI);
-        double centerX = eye.getX() + Math.cos(spawnAngle) * spawnDist;
-        double centerY = eye.getY() + rnd.nextDouble(-0.3, 1.4);
-        double centerZ = eye.getZ() + Math.sin(spawnAngle) * spawnDist;
-
-        for (int i = 0; i < groupSize; i++) {
-            double offX = (rnd.nextDouble() - 0.5) * 3.0;
-            double offY = (rnd.nextDouble() - 0.5) * 1.0;
-            double offZ = (rnd.nextDouble() - 0.5) * 3.0;
-            double posX = centerX + offX;
-            double posY = centerY + offY;
-            double posZ = centerZ + offZ;
-
-            double dolphinAngle = currentAngle + (rnd.nextDouble() - 0.5) * 0.25;
-            double speed = baseSpeed + (rnd.nextDouble() - 0.5) * 0.003;
-            double vx = Math.cos(dolphinAngle) * speed;
-            double vz = Math.sin(dolphinAngle) * speed;
-            float yaw = (float) Math.toDegrees(Math.atan2(-vx, vz));
-
-            Location spawnLoc = new Location(player.getWorld(), posX, posY, posZ, yaw, 0.0F);
-            Entity entity;
-            try {
-                entity = player.getWorld().spawn(spawnLoc, Dolphin.class, d -> {
-                    d.setAI(false);
-                    d.setGravity(false);
-                    d.setInvulnerable(true);
-                    d.setSilent(true);
-                    d.setCollidable(false);
-                    d.setPersistent(false);
-                    d.setRemoveWhenFarAway(true);
-                });
-            } catch (Throwable t) {
-                return;
-            }
-
-            if (entity == null) {
-                continue;
-            }
-
-            for (Player other : Bukkit.getOnlinePlayers()) {
-                if (!other.getUniqueId().equals(player.getUniqueId())) {
-                    try {
-                        other.hideEntity(plugin, entity);
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }
-
-            NamedTextColor color = DOLPHIN_COLORS[rnd.nextInt(DOLPHIN_COLORS.length)];
-            String teamName = assignDolphinColor(entity, color);
-            int lifeTicks = rnd.nextInt(500, 901); // 25 - 45 секунд
-            HallucinationEntity hallucination = new HallucinationEntity(
-                    entity, player, teamName, posX, posY, posZ, vx, vz, yaw, lifeTicks
-            );
-            hallucinations.add(hallucination);
-        }
-
-        Location soundLoc = new Location(player.getWorld(), centerX, centerY, centerZ);
-        player.playSound(soundLoc, Sound.ENTITY_DOLPHIN_AMBIENT_WATER, SoundCategory.AMBIENT, 0.25F, 1.4F);
-    }
-
-    private void tickHallucinations() {
-        if (hallucinations.isEmpty()) {
-            return;
-        }
-        for (Iterator<HallucinationEntity> it = hallucinations.iterator(); it.hasNext(); ) {
-            HallucinationEntity h = it.next();
-            if (!h.player.isOnline() || h.player.isDead() || h.entity == null || !h.entity.isValid()) {
-                removeHallucination(h);
-                it.remove();
-                continue;
-            }
-
-            h.lifeTicks--;
-            if (h.lifeTicks <= 0) {
-                removeHallucination(h);
-                it.remove();
-                continue;
-            }
-
-            // Очень медленный дрейф "по течению" в мировых координатах (не зависит от перемещения игрока)
-            h.posX += h.velocityX;
-            h.posZ += h.velocityZ;
-            h.pitchPhase += h.pitchSpeed;
-            double currentY = h.posY + Math.sin(h.pitchPhase) * 0.18;
-            float currentPitch = (float) (-Math.cos(h.pitchPhase) * 5.0);
-
-            Location nextLoc = new Location(h.player.getWorld(), h.posX, currentY, h.posZ, h.yaw, currentPitch);
-            try {
-                h.entity.teleport(nextLoc);
-            } catch (Throwable ignored) {
-            }
-        }
     }
 
     private void tickSugar() {
@@ -1666,14 +1332,6 @@ final class Cigarette implements Listener {
             event.deathMessage(msg);
         }
         sugarSessions.remove(player.getUniqueId());
-        prismarineSessions.remove(player.getUniqueId());
-        hallucinations.removeIf(h -> {
-            if (h.player.getUniqueId().equals(player.getUniqueId())) {
-                removeHallucination(h);
-                return true;
-            }
-            return false;
-        });
         Puff puff = puffs.remove(player.getUniqueId());
         if (puff != null) {
             stopInhaleSound(player);
@@ -1880,26 +1538,15 @@ final class Cigarette implements Listener {
     ) {
         PotionEffect current = player.getPotionEffect(type);
         PotionEffect managed = state.managedEffects.get(type);
-        PotionEffect expected = infiniteWithdrawalEffect(type, amplifier);
-        if (samePotionEffect(current, expected)) {
-            state.managedEffects.put(type, expected);
-            if (!state.previousEffects.containsKey(type)) {
-                state.previousEffects.put(type, saveCurrentEffect(current));
-            }
-            return;
-        }
-        if (!state.previousEffects.containsKey(type)) {
+        // A short lease prevents orphaned permanent penalties even on plugin shutdown.
+        PotionEffect expected = new PotionEffect(type, 100, amplifier, false, false, false);
+        if (!samePotionEffect(current, managed)) {
             state.previousEffects.put(type, saveCurrentEffect(current));
-        } else if (managed != null && current != null && !samePotionEffect(current, managed)) {
-            // Если другой плагин заменил эффект, сохраним его как новый исходный, чтобы вернуть при отмене.
-            state.previousEffects.put(type, saveCurrentEffect(current));
+        } else if (current.getAmplifier() != amplifier) {
+            player.removePotionEffect(type);
         }
         player.addPotionEffect(expected, true);
         state.managedEffects.put(type, expected);
-    }
-
-    private static PotionEffect infiniteWithdrawalEffect(PotionEffectType type, int amplifier) {
-        return new PotionEffect(type, PotionEffect.INFINITE_DURATION, amplifier, false, false, false);
     }
 
     private static SavedPotionEffect saveCurrentEffect(PotionEffect effect) {
@@ -1985,13 +1632,12 @@ final class Cigarette implements Listener {
         int remaining = bars(item);
         int gunpowder = gunpowderFilling(item);
         int sugar = sugarFilling(item);
-        int prismarine = prismarineFilling(item);
         ItemStack unlitRemainder = null;
         if (item.getAmount() > 1) {
             unlitRemainder = item.clone();
             unlitRemainder.setAmount(item.getAmount() - 1);
         }
-        ItemStack fired = create(true, variant(item), gunpowder, sugar, prismarine);
+        ItemStack fired = create(true, variant(item), gunpowder, sugar);
         fired.setAmount(1);
         setBars(fired, remaining);
         setHandItem(player, hand, fired);

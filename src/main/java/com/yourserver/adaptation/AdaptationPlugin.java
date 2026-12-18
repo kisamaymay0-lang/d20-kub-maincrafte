@@ -781,6 +781,23 @@ public void onEnable() {
                name.contains("BOOTS");
     }
 
+    @EventHandler
+    public void refreshDeviceNames(PlayerJoinEvent event) {
+        for (ItemStack item : event.getPlayer().getInventory().getContents()) {
+            if (item == null || !item.hasItemMeta()) continue;
+            String title = copperBlockListener.copperItemTitle(item);
+            if (title == null && apvsh.isApvshItem(item)) title = "АПВШ";
+            boolean shaker = Shaker.isShaker(item);
+            if (shaker) title = "Шейкер";
+            if (title == null) continue;
+            var meta = item.getItemMeta();
+            meta.itemName(net.kyori.adventure.text.Component.text(title, net.kyori.adventure.text.format.NamedTextColor.WHITE)
+                    .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            if (!shaker) meta.lore(null);
+            item.setItemMeta(meta);
+        }
+    }
+
     /**
      * Своя музыка слышна только с нашим паком, поэтому при входе выдаём актуальный
      * адрес из settings/music.yml. Пусто — сервер раздаёт пак сам (server.properties).

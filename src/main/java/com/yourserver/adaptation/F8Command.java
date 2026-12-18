@@ -332,8 +332,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                     9 + stage,
                     createMenuItem(
                             Material.NOTE_BLOCK,
-                            "§6" + CopperNoteStages.itemName(stage),
-                            List.of("§7Нажмите, чтобы получить блок"),
+                            "§f" + CopperNoteStages.itemName(stage),
+                            List.of(),
                             "copper_note_" + stage
                     )
             );
@@ -343,8 +343,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 15,
                 createMenuItem(
                         Material.NOTE_BLOCK,
-                        "§6АПВШ",
-                        List.of("§7Аппарат для создания и наполнения сигарет", "§7Нажмите, чтобы получить блок"),
+                        "§fАПВШ",
+                        List.of(),
                         "apvsh"
                 )
         );
@@ -367,7 +367,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             "icy_rime", "rime", "depleted_rime", "ice_caviar", "ice_caviar_sandwich", "ancient_jug",
             "crab_claw", "cigarette", "cigarette_lit", "cigarette_small", "cigarette_small_lit",
             "cigarette_regular", "cigarette_regular_lit",
-            "rime_potion", "rime_potion_splash", "rime_potion_lingering", "shaker", "hot_water", "pirate_rum");
+            "shaker", "hot_water", "pirate_rum");
 
     private ItemStack catalogItem(String id) {
         return switch (id) {
@@ -384,9 +384,6 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             case "depleted_rime" -> winterFishing.items.create(WinterItems.Kind.DEPLETED);
             case "ice_caviar" -> winterFishing.items.create(WinterItems.Kind.ROE);
             case "ice_caviar_sandwich" -> winterFishing.items.create(WinterItems.Kind.SANDWICH);
-            case "rime_potion" -> winterFishing.items.create(WinterItems.Kind.RIME_POTION);
-            case "rime_potion_splash" -> winterFishing.items.create(WinterItems.Kind.RIME_POTION_SPLASH);
-            case "rime_potion_lingering" -> winterFishing.items.create(WinterItems.Kind.RIME_POTION_LINGERING);
             case "ancient_jug" -> ancientJug.createEmpty();
             case "crab_claw" -> winterFishing.items.create(WinterItems.Kind.CLAW);
             case "cigarette" -> Cigarette.cold();
