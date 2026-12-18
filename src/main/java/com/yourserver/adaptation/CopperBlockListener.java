@@ -1201,6 +1201,7 @@ public class CopperBlockListener implements Listener {
 
     private void updateWear(DiscSession session, Block block) {
         int wear = CopperNoteStages.clamp(CraftEngineCopper.stageAt(block)) - 1;
+        session.audio.fullyOxidized = wear == 3;
         if (wear > 0 && !isWaxed(session.key) && block.getWorld().hasStorm()
                 && block.getY() >= block.getWorld().getHighestBlockYAt(block.getLocation())) {
             wear = Math.min(3, wear + 1);
