@@ -46,7 +46,6 @@ import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
@@ -1753,52 +1752,82 @@ public class AncientJug implements Listener {
         }
     }
 
-    private final Map<UUID, Integer> headTiltTicks = new HashMap<>();
+    private final Map<UUID, JugBalance> balances = new HashMap<>();
+    private record FallingJug(Item entity, int tick) {}
+    private final Map<UUID, FallingJug> falling = new HashMap<>();
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerMoveHeadCheck(PlayerMoveEvent event) {
-        Location to = event.getTo();
-        if (to == null) return;
-        checkHeadJugDrop(event.getPlayer(), to.getPitch());
+    @EventHandler
+    public void forgetBalance(org.bukkit.event.player.PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        balances.remove(id);
+        falling.remove(id);
     }
 
-    /**
-     * Если игрок надел кувшин на голову и продолжает смотреть слишком высоко (в небо)
-     * или слишком низко (в пол) в течение 1 секунды (20 тиков), кувшин соскальзывает и падает на землю
-     * со звуком наполнения бутылочки водой предметом.
-     */
-    public void checkHeadJugDrop(Player player, float pitch) {
-        if (player == null || !player.isOnline()) return;
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void catchJug(org.bukkit.event.player.PlayerToggleSneakEvent event) {
+        if (!event.isSneaking()) return;
+        Player player = event.getPlayer();
+        FallingJug jug = falling.get(player.getUniqueId());
+        if (jug == null || Bukkit.getCurrentTick() - jug.tick() >= 10) return;
+        Item item = jug.entity();
+        if (!item.isValid() || item.getWorld() != player.getWorld() || item.isOnGround()
+                || item.getLocation().distanceSquared(player.getLocation()) > 9 || !isJug(item.getItemStack())) return;
+        var inv = player.getInventory();
+        boolean main = inv.getItemInMainHand().getType().isAir();
+        if (!main && !inv.getItemInOffHand().getType().isAir()) return;
+        ItemStack caught = item.getItemStack().clone();
+        falling.remove(player.getUniqueId());
+        item.remove();
+        if (main) inv.setItemInMainHand(caught);
+        else inv.setItemInOffHand(caught);
+        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, .6f, 1.1f);
+    }
+
+    private void balanceJug(Player player) {
+        UUID id = player.getUniqueId();
         ItemStack helmet = player.getInventory().getHelmet();
-        if (!isJug(helmet)) {
-            headTiltTicks.remove(player.getUniqueId());
+        if (player.isDead() || !isJug(helmet)) {
+            balances.remove(id);
             return;
         }
-
-        // Опасный угол наклона головы: выше -50° или ниже 50°
-        if (pitch <= -50.0f || pitch >= 50.0f) {
-            int ticks = headTiltTicks.getOrDefault(player.getUniqueId(), 0) + 1;
-            headTiltTicks.put(player.getUniqueId(), ticks);
-
-            // Падение происходит через 1 секунду (20 тиков) непрерывного опасного угла
-            if (ticks >= 20) {
-                headTiltTicks.remove(player.getUniqueId());
-                player.getInventory().setHelmet(null);
-                Location dropLoc = player.getLocation().add(0, 1.2, 0);
-                Item dropped = player.getWorld().dropItemNaturally(dropLoc, helmet);
-                Vector vel = player.getLocation().getDirection().multiply(0.15).setY(-0.05);
-                dropped.setVelocity(vel);
-                player.getWorld().playSound(player.getLocation(), Sound.ITEM_BOTTLE_FILL, 1.0f, 1.0f);
+        Location loc = player.getLocation();
+        JugBalance balance = balances.computeIfAbsent(id, ignored ->
+                new JugBalance(loc.getPitch(), loc.getYaw(), player.isOnGround()));
+        double before = balance.tilt();
+        balance.step(loc.getPitch(), loc.getYaw(), bottles(helmet) / (double) MAX_BOTTLES,
+                player.isSneaking(), player.isSprinting(), player.isOnGround(),
+                player.getVelocity().getY(), player.getFallDistance());
+        double tilt = balance.tilt();
+        Location head = player.getEyeLocation().add(0, .25, 0);
+        World world = player.getWorld();
+        if (tilt < 1) {
+            if ((before < .6 && tilt >= .6) || (before < .85 && tilt >= .85)) {
+                player.playSound(head, "minecraft:block.decorated_pot.hit", .55f, tilt >= .85 ? 1.4f : 1f);
+                if (bottles(helmet) > 0) player.playSound(head, Sound.ITEM_BOTTLE_EMPTY, .2f, 1.3f);
+                if (tilt >= .85) world.spawnParticle(Particle.POOF, head, 2, .1, .04, .1, .01);
             }
-        } else {
-            headTiltTicks.remove(player.getUniqueId());
+            return;
         }
+        balances.remove(id);
+        double yaw = Math.toRadians(loc.getYaw());
+        Vector velocity = new Vector(-Math.sin(yaw) * balance.forward - Math.cos(yaw) * balance.side,
+                0, Math.cos(yaw) * balance.forward - Math.sin(yaw) * balance.side);
+        velocity.normalize().multiply(.18).setY(.12);
+        ItemStack stack = helmet.clone();
+        player.getInventory().setHelmet(null);
+        Item dropped = world.dropItem(head, stack);
+        dropped.setVelocity(velocity);
+        dropped.setPickupDelay(12);
+        falling.put(id, new FallingJug(dropped, Bukkit.getCurrentTick()));
+        world.spawnParticle(Particle.POOF, head, 7, .18, .08, .18, .025);
+        world.playSound(head, Sound.ITEM_BOTTLE_FILL, 1f, 1f);
     }
 
     /** Вес кувшина медленно утягивает игрока вниз во время полёта на элитрах. */
     private void applyFlightPull() {
+        falling.values().removeIf(jug -> Bukkit.getCurrentTick() - jug.tick() >= 10);
         for (Player player : Bukkit.getOnlinePlayers()) {
-            checkHeadJugDrop(player, player.getLocation().getPitch());
+            balanceJug(player);
             if (!player.isGliding() || !carriesFilledJug(player)) continue;
             Vector velocity = player.getVelocity();
             if (velocity.getY() > -1.35) player.setVelocity(velocity.subtract(new Vector(0, 0.02, 0)));

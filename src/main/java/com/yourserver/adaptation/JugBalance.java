@@ -1,0 +1,45 @@
+package com.yourserver.adaptation;
+
+/** One update per server tick. Positive offset means sliding towards the face. */
+final class JugBalance {
+    double forward, side;
+    private float pitch, yaw;
+    private boolean grounded;
+    private double fall;
+
+    JugBalance(float pitch, float yaw, boolean grounded) {
+        this.pitch = pitch;
+        this.yaw = yaw;
+        this.grounded = grounded;
+    }
+
+    double tilt() { return Math.hypot(forward, side); }
+
+    void step(float angle, float heading, double fullness, boolean crouch, boolean sprint,
+              boolean onGround, double vertical, double fallDistance) {
+        double weight = (0.75 + 1.25 * fullness) * (crouch ? .45 : sprint ? 1.15 : 1);
+        double turn = Math.IEEEremainder(heading - yaw, 360);
+        double incline = Math.max(0, (Math.abs(angle) - 25) / 65.0);
+        double slide = .145 * Math.pow(incline, 2.5);
+        double jolt = 0;
+        if (grounded && !onGround && vertical > .2) jolt = .055;
+        if (!grounded && onGround) jolt = Math.min(1.25, Math.max(0, fall - 2) * .14);
+        if (incline == 0) forward = recover(forward, .024);
+        side = recover(side, .018);
+        forward += weight * (Math.copySign(slide, angle) + impulse(angle - pitch, 10, .003)
+                + Math.copySign(jolt, Math.abs(forward) > .05 ? forward : angle));
+        side -= weight * impulse(turn, 15, .0025);
+        pitch = angle;
+        yaw = heading;
+        grounded = onGround;
+        fall = onGround ? 0 : Math.max(fall, fallDistance);
+    }
+
+    private static double impulse(double change, double threshold, double scale) {
+        return Math.copySign(Math.max(0, Math.abs(change) - threshold) * scale, change);
+    }
+
+    private static double recover(double value, double amount) {
+        return Math.copySign(Math.max(0, Math.abs(value) - amount), value);
+    }
+}
