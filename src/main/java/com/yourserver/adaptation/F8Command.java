@@ -370,10 +370,11 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             "icy_rime", "rime", "depleted_rime", "ice_caviar", "ice_caviar_sandwich", "ancient_jug",
             "crab_claw", "cigarette", "cigarette_lit", "cigarette_small", "cigarette_small_lit",
             "cigarette_regular", "cigarette_regular_lit",
-            "shaker", "hot_water", "pirate_rum");
+            "shaker", "hot_water", "pirate_rum", "chisel");
 
     private ItemStack catalogItem(String id) {
         return switch (id) {
+            case "chisel" -> plugin.resin.chisel();
             case "water_flask" -> flaskListener.createWaterFlask();
             case "poison_flask" -> flaskListener.createPoisonFlask();
             case "red_caviar" -> caviarListener.createRedCaviar();
