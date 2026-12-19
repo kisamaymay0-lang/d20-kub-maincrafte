@@ -1,0 +1,18 @@
+smolk:
+  type: ZOGLIN
+  model: testpack:smolk
+  name: 'Смолк'
+  name-visible: false
+  height: 2.0
+  scale: 1.0
+  turn: 180
+  head-bone: head
+  tags: [f8_smolk]
+  speed: 1.15
+  ai: true
+  silent: true
+  burns: false
+  animations:
+    idle: idle
+    walk: walk
+    run: run

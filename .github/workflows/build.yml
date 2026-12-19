@@ -163,6 +163,7 @@ jobs:
         path: |
           f8-defocus.zip
           balance.zip
+          Smolk-testpack.zip
           resin-*.zip
           resin-loot.yml
           medals.yml
@@ -185,4 +186,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp target/*.jar f8-plugin.jar
-          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar f8-defocus.zip balance.zip resin-*.zip resin-loot.yml medals.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
+          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar f8-defocus.zip balance.zip Smolk-testpack.zip resin-*.zip resin-loot.yml medals.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
