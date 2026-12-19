@@ -480,6 +480,20 @@ public final class ProfileManager implements Listener, CommandExecutor, TabCompl
         awardDrinkMedals(player, "предел опьянения", spec -> "drunk-max".equals(spec.trigger()));
     }
 
+    void resinAwards(Player player, java.util.Set<String> ids) {
+        var data = profile(player);
+        UUID owner = player.getUniqueId();
+        boolean changed = false;
+        for (String id : ids) {
+            if (data.ownsReward("resin_" + id)) continue;
+            ProfileMedal medal = medalSettings.resin(id);
+            if (medal == null) continue;
+            if (!changed) storage.prepareMedalChange(owner);
+            changed |= data.award(medal);
+        }
+        commitDrinkAwards(player, data, owner, changed);
+    }
+
     void clinked(Player player) {
         awardDrinkMedals(player, "тост", spec -> "clink".equals(spec.trigger()));
     }

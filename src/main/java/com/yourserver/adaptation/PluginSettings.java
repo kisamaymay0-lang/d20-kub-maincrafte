@@ -30,6 +30,7 @@ final class PluginSettings {
             "copper.yml",
             "drinks.yml",
             "drunk.yml",
+            "resin-loot.yml",
             "recipe-poilo.yml",
             "fishing.yml",
             "gouge.yml",

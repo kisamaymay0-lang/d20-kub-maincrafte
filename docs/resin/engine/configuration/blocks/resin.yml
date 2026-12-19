@@ -1,0 +1,133 @@
+blocks:
+  f8resurs:dried_resin_block:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_z:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
