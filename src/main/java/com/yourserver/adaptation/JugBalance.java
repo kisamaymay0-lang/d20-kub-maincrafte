@@ -15,6 +15,17 @@ final class JugBalance {
 
     double tilt() { return Math.hypot(forward, side); }
 
+    void hit(double damage) {
+        if (damage <= 0) return;
+        double gain = damage <= 2 ? .25 : damage <= 4 ? .4 : damage <= 8 ? .55 : damage <= 12 ? .7 : .85;
+        double offset = tilt();
+        if (offset == 0) forward = gain;
+        else {
+            forward *= (offset + gain) / offset;
+            side *= (offset + gain) / offset;
+        }
+    }
+
     void step(float angle, float heading, double fullness, boolean crouch, boolean sprint,
               boolean onGround, double vertical, double fallDistance) {
         // A long fall knocks even an empty jug off before landing, regardless of stance.
@@ -26,7 +37,7 @@ final class JugBalance {
         double turn = Math.IEEEremainder(heading - yaw, 360);
         // Slow drift just outside the horizon; steeper angles accelerate past 25 degrees.
         double degrees = Math.abs(angle);
-        double drift = Math.clamp((degrees - 3) / 22.0, 0.0, 1.0);
+        double drift = Math.clamp((degrees - 8) / 17.0, 0.0, 1.0);
         double incline = Math.max(0, (degrees - 25) / 65.0);
         double slide = .004 * drift + .141 * Math.pow(incline, 2.5);
         double jolt = 0;

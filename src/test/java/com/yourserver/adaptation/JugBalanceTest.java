@@ -14,11 +14,19 @@ class JugBalanceTest {
         return ticks;
     }
 
+    @Test void damageAccumulatesButOneStrikeCannotDropStableJug() {
+        var jug = new JugBalance(0, 0, true);
+        jug.hit(20);
+        assertEquals(.85, jug.tilt());
+        jug.hit(1);
+        assertTrue(jug.tilt() > 1);
+    }
+
     @Test void inclineWeightAndCrouch() {
-        assertEquals(1000, untilDrop(3, 1, false));
-        assertEquals(1000, untilDrop(-3, 1, false));
-        assertTrue(untilDrop(10, 1, false) < 1000);
-        assertTrue(untilDrop(10, 1, false) > untilDrop(20, 1, false));
+        assertEquals(1000, untilDrop(8, 1, false));
+        assertEquals(1000, untilDrop(-8, 1, false));
+        assertTrue(untilDrop(12, 1, false) < 1000);
+        assertTrue(untilDrop(12, 1, false) > untilDrop(20, 1, false));
         assertTrue(untilDrop(20, 1, false) > untilDrop(50, 1, false));
         assertTrue(untilDrop(50, 0, false) > untilDrop(85, 0, false));
         assertTrue(untilDrop(60, 0, false) > untilDrop(60, 1, false));
@@ -38,8 +46,8 @@ class JugBalanceTest {
     }
 
     @Test void slowDriftStartsImmediatelyOutsideHorizon() {
-        var balance = new JugBalance(-4, 0, true);
-        balance.step(-4, 0, 0, false, false, true, 0, 0);
+        var balance = new JugBalance(-9, 0, true);
+        balance.step(-9, 0, 0, false, false, true, 0, 0);
         assertTrue(balance.forward < 0 && balance.forward > -.001);
     }
 

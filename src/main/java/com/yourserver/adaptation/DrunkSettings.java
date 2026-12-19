@@ -61,7 +61,7 @@ record DrunkSettings(int scale,
                 true,
                 1.0,
                 16,
-                60,
+                8,
                 16,
                 28,
                 50,
@@ -90,6 +90,9 @@ record DrunkSettings(int scale,
 
         double pukeRate = Math.max(0.0, Math.min(6.0, section.getDouble("puke-rate", base.pukeRate())));
 
+        // Migrate the old shipped 60-second delay without overriding custom values.
+        int oldDelay = section.getInt("blackout-hold-seconds", base.blackoutHoldSeconds());
+        int delay = section.getInt("blackout-delay-seconds", oldDelay == 60 ? base.blackoutHoldSeconds() : oldDelay);
         int phantomMax = (int) clamp(section.getInt("phantom-max", base.phantomMax()), 1, 40);
 
         return new DrunkSettings(
@@ -107,7 +110,7 @@ record DrunkSettings(int scale,
                 section.getBoolean("ignore-creative", base.ignoreCreative()),
                 pukeRate,
                 phantomMax,
-                (int) clamp(section.getInt("blackout-hold-seconds", base.blackoutHoldSeconds()), 0, 600),
+                (int) clamp(delay, 0, 600),
                 (int) clamp(section.getInt("blackout-lie-min-seconds", base.blackoutLieMinSeconds()), 1, 300),
                 (int) clamp(section.getInt("blackout-lie-max-seconds", base.blackoutLieMaxSeconds()), 1, 300),
                 (int) clamp(section.getInt("blackout-wake-percent", base.blackoutWakePercent()), 1, 100),

@@ -10,10 +10,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.type.Bed;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -24,7 +20,6 @@ import org.bukkit.entity.Pose;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerBedLeaveEvent;
@@ -58,7 +53,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       {@code data/napitki/napitki.yml} для качества этого напитка
  *       ({@code drunk: {1: 4, …}});</li>
  *   <li>шкала сама падает: одна единица за {@code decay-ticks} тиков
- *       ({@code settings/drunk.yml}, по умолчанию 200 тиков = 10 секунд);</li>
+ *       ({@code settings/drunk.yml}, по умолчанию 600 тиков = 30 секунд);</li>
  *   <li>стадия ({@link DrunkStage}) решает, что с игроком: баффы, тошнота, шатание,
  *       пьяная речь, приступы тошноты и отключка;</li>
  *   <li>сильно выпившему бывает плохо и потом — похмелье.</li>
@@ -114,66 +109,22 @@ final class DrunkManager implements Listener {
     private final Map<UUID, Integer> hold = new ConcurrentHashMap<>();
     private final Map<UUID, Sway> sway = new ConcurrentHashMap<>();
     private final Map<UUID, Set<PotionEffectType>> boons = new ConcurrentHashMap<>();
-    private final Set<UUID> waking = ConcurrentHashMap.newKeySet();
+
     private final Map<UUID, DrunkStage> lastStage = new ConcurrentHashMap<>();
     private final Path storePath;
 
-    /**
-     * Пьяная походка игрока: фаза покачивания плюс «куда меня сейчас несёт» —
-     * направление, которое держится несколько секунд и меняется само по себе.
-     */
+    private final Map<UUID, Integer> nextFall = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> nextPuke = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> warnings = new ConcurrentHashMap<>();
+    private static final String[] WARNINGS = {"ой-оййй…", "мннн-еее нехорошо…", "ща… погодите…",
+            "ой… кажется, зря я ещё одну…", "м-мне бы воздуха…", "не-не… щас пройдёт…"};
+
     private static final class Sway {
         double phase;
-        double speed;
-        double wanderAngle;
-        double wanderLeft;
-        double wanderPower;
-
-        Sway(Random random) {
-            this.phase = random.nextDouble() * Math.PI * 2;
-            this.speed = 0.09 + random.nextDouble() * 0.08;
-            this.wanderAngle = random.nextDouble() * Math.PI * 2;
-        }
-
-        /** Выбрать новое «куда несёт»: 2–6 секунд в случайную сторону. */
-        void rewind(Random random, DrunkStage stage) {
-            this.wanderAngle = random.nextDouble() * Math.PI * 2;
-            this.wanderLeft = 20 + random.nextInt(40);
-            this.wanderPower = DrunkWalk.wander(stage) * (0.7 + random.nextDouble() * 0.6);
-        }
+        Vector lastStep;
     }
 
-    /**
-     * Временная кровать под лежачим: пока игрок в отключке, он спит по-настоящему
-     * (иначе клиент рисует его стоящим), а блоки потом возвращаются как были.
-     */
-    private static final class FallBed {
-        final Block foot;
-        final Block head;
-        final BlockData oldFoot;
-        final BlockData oldHead;
-
-        FallBed(Block foot, Block head, BlockData oldFoot, BlockData oldHead) {
-            this.foot = foot;
-            this.head = head;
-            this.oldFoot = oldFoot;
-            this.oldHead = oldHead;
-        }
-    }
-
-    /** Игрок лежит на земле: где упал, сколько ещё лежать и отключка ли это. */
-    private static final class Lie {
-        final Location anchor;
-        final boolean blackout;
-        int ticks;
-        FallBed bed;
-
-        Lie(Location anchor, int ticks, boolean blackout) {
-            this.anchor = anchor.clone();
-            this.ticks = ticks;
-            this.blackout = blackout;
-        }
-    }
+    private record Lie(int wakeTick, boolean blackout) {}
 
     private DrunkSettings settings = DrunkSettings.defaults();
     private BukkitTask playersTask;
@@ -260,8 +211,7 @@ final class DrunkManager implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             Lie state = lie.remove(player.getUniqueId());
             if (state == null) continue;
-            wakeFromBed(player, state);
-            player.setPose(Pose.STANDING, true);
+            release(player, state);
         }
         vomit.restoreAll();
         save();
@@ -294,7 +244,8 @@ final class DrunkManager implements Listener {
      * шкалу нельзя сбить ничем: ни едой, ни молоком, ни водой.
      */
     void add(Player player, int units) {
-        if (player == null || units == 0) return;
+        if (player == null || units == 0 || player.getGameMode() == GameMode.SPECTATOR
+                || settings.ignoreCreative() && player.getGameMode() == GameMode.CREATIVE) return;
         if (hold.containsKey(player.getUniqueId())) return;
         set(player, points(player.getUniqueId()) + units);
     }
@@ -308,6 +259,8 @@ final class DrunkManager implements Listener {
         int previous = points.getOrDefault(id, 0);
         // Пока держится отключка, админ может только протрезвить (clear), но не сбить на число.
         if (hold.containsKey(id) && next < scale) return;
+        Lie lying = lie.get(id);
+        if (lying != null && lying.blackout) return;
         points.put(id, next);
 
         DrunkStage oldStage = DrunkStage.of(previous, scale);
@@ -336,10 +289,12 @@ final class DrunkManager implements Listener {
         lastStage.remove(id);
         hold.remove(id);
         sway.remove(id);
+        nextFall.remove(id);
+        nextPuke.remove(id);
+        warnings.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
-            wakeFromBed(player, state);
-            player.setPose(Pose.STANDING, true);
+            release(player, state);
         }
         clearEffects(player);
     }
@@ -363,7 +318,12 @@ final class DrunkManager implements Listener {
             UUID id = player.getUniqueId();
             if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR) continue;
 
-            tickHold(player, id);
+            if (lie.containsKey(id)) continue;
+            if (settings.ignoreCreative() && player.getGameMode() == GameMode.CREATIVE) {
+                dropBoons(player, Set.of());
+                continue;
+            }
+            if (points(id) >= scale && !hold.containsKey(id)) startHold(player);
 
             int value = points.getOrDefault(id, 0);
             if (value > 0 && lie.get(id) == null && hold.get(id) == null) {
@@ -382,11 +342,7 @@ final class DrunkManager implements Listener {
             }
 
             DrunkStage stage = DrunkStage.of(value, scale);
-            if (settings.ignoreCreative() && player.getGameMode() == GameMode.CREATIVE) {
-                dropBoons(player, Set.of());
-                applyHangover(player, id);
-                continue;
-            }
+
             if (stage == DrunkStage.SOBER && lie.get(id) == null) {
                 dropBoons(player, Set.of());
                 applyHangover(player, id);
@@ -395,71 +351,73 @@ final class DrunkManager implements Listener {
 
             applyStage(player, stage);
             applyHangover(player, id);
-            tickLie(player, id);
+            if (standing(player) && stage.atLeast(DrunkStage.WASTED) && stage != DrunkStage.BLACKOUT
+                    && !warnings.containsKey(id) && !nextFall.containsKey(id)) {
+                double chance = stage == DrunkStage.EDGE ? .065 : .025;
+                if (player.isSprinting()) chance *= 2;
+                if (player.isSneaking()) chance *= .15;
+                if (random.nextDouble() < chance) {
+                    startLie(player, 0, false);
+                    continue;
+                }
+            }
             maybePuke(player, stage);
         }
     }
 
-    /**
-     * Первая фаза отключки: минуту игрок ещё на ногах, но шкала заперта на максимуме —
-     * её не сбить ни временем, ни едой, ни молоком. Через минуту он падает.
-     */
-    private void tickHold(Player player, UUID id) {
-        Integer left = hold.get(id);
-        if (left == null) return;
-
-        int next = left - 20;
-        points.put(id, settings.scale());
-        if (next > 0) {
-            hold.put(id, next);
-            return;
+    // Deadlines use server ticks, not the phase of the once-per-second effects task.
+    private void tickStates(Player player) {
+        UUID id = player.getUniqueId();
+        int now = Bukkit.getCurrentTick();
+        Integer cooldown = nextFall.get(id);
+        if (cooldown != null && now - cooldown >= 0) nextFall.remove(id);
+        Integer due = warnings.get(id);
+        if (due != null && now - due >= 0) {
+            warnings.remove(id);
+            DrunkStage stage = stage(player);
+            if (!lie.containsKey(id) && stage.atLeast(DrunkStage.QUEASY) && settings.pukeRate() > 0
+                    && !player.isInsideVehicle() && !player.isSleeping()) {
+                vomit.burst(player, settings, stage.atLeast(DrunkStage.WASTED));
+            }
         }
-        hold.remove(id);
-        decayProgress.remove(id);
-        int ticks = randomBetween(settings.blackoutLieMinSeconds(), settings.blackoutLieMaxSeconds()) * 20;
-        startLie(player, ticks, true);
-    }
-
-    /** Игрок лежит: держим позу, считаем секунды и не даём встать. */
-    private void tickLie(Player player, UUID id) {
+        Integer deadline = hold.get(id);
+        if (deadline != null && now - deadline >= 0 && !player.isSleeping() && !player.isInsideVehicle()
+                && !player.isGliding() && !player.isFlying() && !player.isInWater() && player.isOnGround()) {
+            hold.remove(id);
+            decayProgress.remove(id);
+            startLie(player, randomBetween(settings.blackoutLieMinSeconds(), settings.blackoutLieMaxSeconds()) * 20, true);
+        }
         Lie state = lie.get(id);
         if (state == null) return;
-
-        state.ticks -= 20;
-        if (state.ticks <= 0) {
+        if (state.blackout && now - state.wakeTick >= 0) {
             lie.remove(id);
-            wakeFromBed(player, state);
-            player.setPose(Pose.STANDING, true);
-            if (state.blackout) finishBlackout(player);
+            release(player, state);
+            finishBlackout(player);
             return;
         }
-
-        // Клиент время от времени «встаёт» сам — возвращаем на землю.
-        if (player.getPose() != Pose.SLEEPING) player.setPose(Pose.SLEEPING, true);
-        // И держим настоящий сон: иначе игрок видит себя стоящим.
-        if (state.bed == null) {
-            layInBed(player, state);
-        } else if (!player.isSleeping()) {
-            wakeFromBed(player, state);
-            layInBed(player, state);
+        if (player.getPose() != Pose.SWIMMING) player.setPose(Pose.SWIMMING, true);
+        if (state.blackout) {
+            for (var type : new PotionEffectType[]{PotionEffectType.BLINDNESS, PotionEffectType.DARKNESS}) {
+                if (!player.hasPotionEffect(type)) player.addPotionEffect(new PotionEffect(type,
+                        Math.max(1, state.wakeTick - now), 0, false, false, false));
+            }
+        } else if (now % 20 < 2) {
+            player.sendActionBar(Component.text("Нажмите Shift, чтобы встать", NamedTextColor.GRAY));
         }
-        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 200, true, false, false));
-        if (state.blackout) points.put(id, settings.scale());
     }
 
-    /** Вход в отключку: минута на ногах с запертой шкалой, потом падение. */
     private void startHold(Player player) {
         UUID id = player.getUniqueId();
         if (hold.containsKey(id)) return;
         Lie current = lie.get(id);
         if (current != null && current.blackout) return;
-
-        hold.put(id, Math.max(0, settings.blackoutHoldSeconds()) * 20);
+        if (current != null) release(player, lie.remove(id));
+        hold.put(id, Bukkit.getCurrentTick() + settings.blackoutHoldSeconds() * 20);
         points.put(id, settings.scale());
         dropBoons(player, Set.of());
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_PLAYER_BURP,
                 SoundCategory.PLAYERS, 1.0F, 0.5F);
-        vomit.burst(player, settings, true);
+        maybePuke(player, DrunkStage.BLACKOUT);
     }
 
     private void finishBlackout(Player player) {
@@ -467,141 +425,60 @@ final class DrunkManager implements Listener {
         points.put(id, Math.max(1, settings.scale() * settings.blackoutWakePercent() / 100));
         decayProgress.remove(id);
         startHangover(player, hangoverTicks());
-        vomit.burst(player, settings, false);
     }
 
-    /** Прилёг прямо на землю: на высоких стадиях само собой, после минуты — отключка. */
     private void startLie(Player player, int ticks, boolean blackout) {
         UUID id = player.getUniqueId();
-        Lie current = lie.get(id);
-        if (current != null) return;
-        Lie state = new Lie(player.getLocation(), ticks, blackout);
-        lie.put(id, state);
-        player.setVelocity(new Vector(0, 0, 0));
-        player.setPose(Pose.SLEEPING, true);
-        layInBed(player, state);
-        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks + 20, 200, true, false, false));
-        if (blackout) {
-            vomit.burst(player, settings, true);
-            player.getWorld().playSound(player.getLocation(), Sound.BLOCK_MUD_BREAK,
-                    SoundCategory.PLAYERS, 0.8F, 0.6F);
-        }
+        if (lie.containsKey(id)) return;
+        lie.put(id, new Lie(Bukkit.getCurrentTick() + ticks, blackout));
+        sway.remove(id);
+        player.setVelocity(new Vector());
+        player.setPose(Pose.SWIMMING, true);
+        player.getWorld().playSound(player.getLocation(), Sound.BLOCK_MUD_BREAK, SoundCategory.PLAYERS, .8f, .6f);
+        player.getWorld().spawnParticle(Particle.POOF, player.getLocation(), 8, .35, .1, .35, .025);
+        if (!blackout) player.sendActionBar(Component.text("Нажмите Shift, чтобы встать"));
     }
 
-    /**
-     * Уложить по-настоящему. Если просто выставить позу сна, клиент всё равно рисует
-     * игрока стоящим (свою модель он считает сам), поэтому на время лежания плагин
-     * ставит под ним обычную кровать, укладывает спать, а потом возвращает блоки как
-     * были. В аду и в энде кровати взрываются, там остаётся только поза.
-     */
-    private boolean layInBed(Player player, Lie state) {
-        World world = player.getWorld();
-        if (world.getEnvironment() != World.Environment.NORMAL) return false;
-
-        BlockFace facing = bedFacing(state.anchor.getYaw());
-        Block foot = state.anchor.getBlock();
-        Block head = foot.getRelative(facing);
-        if (!bedSpace(foot) || !bedSpace(head)) return false;
-
-        BlockData oldFoot = foot.getBlockData().clone();
-        BlockData oldHead = head.getBlockData().clone();
-        try {
-            Bed footData = (Bed) Material.RED_BED.createBlockData();
-            footData.setFacing(facing);
-            footData.setPart(Bed.Part.FOOT);
-            foot.setBlockData(footData, false);
-
-            Bed headData = (Bed) Material.RED_BED.createBlockData();
-            headData.setFacing(facing);
-            headData.setPart(Bed.Part.HEAD);
-            head.setBlockData(headData, false);
-
-            if (!player.sleep(foot.getLocation(), true)) {
-                restoreBed(foot, head, oldFoot, oldHead);
-                return false;
-            }
-            state.bed = new FallBed(foot, head, oldFoot, oldHead);
-            return true;
-        } catch (RuntimeException ex) {
-            restoreBed(foot, head, oldFoot, oldHead);
-            return false;
-        }
-    }
-
-    /** Проснуться и убрать временную кровать. */
-    private void wakeFromBed(Player player, Lie state) {
-        FallBed bed = state.bed;
-        if (bed == null) return;
-        state.bed = null;
-        if (player.isSleeping()) {
-            UUID id = player.getUniqueId();
-            waking.add(id);
-            try {
-                player.wakeup(false);
-            } catch (RuntimeException ignored) {
-                // Уже проснулся — не страшно.
-            } finally {
-                waking.remove(id);
+    private void release(Player player, Lie state) {
+        player.setPose(Pose.STANDING, false);
+        if (!state.blackout) player.sendActionBar(Component.empty());
+        else for (var type : new PotionEffectType[]{PotionEffectType.BLINDNESS, PotionEffectType.DARKNESS}) {
+            PotionEffect active = player.getPotionEffect(type);
+            if (active != null && !active.hasIcon() && !active.hasParticles() && !active.isInfinite()
+                    && active.getDuration() <= Math.max(0, state.wakeTick - Bukkit.getCurrentTick()) + 3) {
+                player.removePotionEffect(type);
             }
         }
-        restoreBed(bed.foot, bed.head, bed.oldFoot, bed.oldHead);
     }
 
-    private static void restoreBed(Block foot, Block head, BlockData oldFoot, BlockData oldHead) {
-        if (foot.getBlockData() instanceof Bed) foot.setBlockData(oldFoot, false);
-        if (head.getBlockData() instanceof Bed) head.setBlockData(oldHead, false);
+    @EventHandler(ignoreCancelled = true)
+    public void preventBed(org.bukkit.event.player.PlayerBedEnterEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        if (lie.containsKey(id) || hold.containsKey(id)) event.setCancelled(true);
     }
 
-    /** Куда можно поставить временную кровать: только в пустое место или траву. */
-    private static boolean bedSpace(Block block) {
-        Material type = block.getType();
-        return type.isAir() || type == Material.SHORT_GRASS || type == Material.TALL_GRASS
-                || type == Material.FERN || type == Material.LARGE_FERN || type == Material.SNOW
-                || type == Material.DEAD_BUSH;
-    }
-
-    /** Направление кровати по взгляду: 0° — юг, 90° — запад, 180° — север, 270° — восток. */
-    private static BlockFace bedFacing(float yaw) {
-        float normalized = ((yaw % 360) + 360) % 360;
-        if (normalized < 45 || normalized >= 315) return BlockFace.SOUTH;
-        if (normalized < 135) return BlockFace.WEST;
-        if (normalized < 225) return BlockFace.NORTH;
-        return BlockFace.EAST;
-    }
-
-    /**
-     * Лежачего не двигаем: держим на месте и разрешаем только вертеть головой.
-     *
-     * <p>Позу обновляем прямо здесь, на каждом шаге клиента: если этого не делать,
-     * анимация лежания слетает, стоит игроку нажать ходьбу. И любое движение вверх
-     * гасим — прыгать лёжа нельзя.
-     */
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onMove(PlayerMoveEvent event) {
+    @EventHandler(ignoreCancelled = true)
+    public void standUp(org.bukkit.event.player.PlayerToggleSneakEvent event) {
+        if (!event.isSneaking()) return;
         Player player = event.getPlayer();
-        Lie state = lie.get(player.getUniqueId());
-        if (state == null) return;
+        UUID id = player.getUniqueId();
+        Lie state = lie.get(id);
+        if (state == null || state.blackout) return;
+        lie.remove(id);
+        release(player, state);
+        nextFall.put(id, Bukkit.getCurrentTick() + 20 * 20);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Lie state = lie.get(event.getPlayer().getUniqueId());
+        if (state == null || !event.hasChangedPosition() || event instanceof org.bukkit.event.player.PlayerTeleportEvent) return;
+        Location stay = event.getFrom().clone();
         Location to = event.getTo();
-        Location anchor = state.anchor;
-        if (to.getWorld() != anchor.getWorld()) return;
-
-        if (player.getPose() != Pose.SLEEPING) player.setPose(Pose.SLEEPING, true);
-
-        double dx = to.getX() - anchor.getX();
-        double dz = to.getZ() - anchor.getZ();
-        double dy = to.getY() - anchor.getY();
-
-        if (dy > 0.05) {
-            // Прыжок лёжа: гасим подъём и оставляем на земле.
-            Vector velocity = player.getVelocity();
-            player.setVelocity(new Vector(velocity.getX(), 0, velocity.getZ()));
-        }
-        boolean escaped = dx * dx + dz * dz > 0.16 || dy > 0.05 || dy < -0.5;
-        if (!escaped) return;
-
-        Location stay = anchor.clone();
         stay.setYaw(to.getYaw());
         stay.setPitch(to.getPitch());
+        // Do not leave a floating player if the floor is removed.
+        stay.setY(Math.min(stay.getY(), to.getY()));
         event.setTo(stay);
     }
 
@@ -634,7 +511,7 @@ final class DrunkManager implements Listener {
             edgePulse(player);
         }
 
-        wobble(player, stage);
+
         hiccup(player, stage);
         vision(player, stage);
         if (stage.atLeast(DrunkStage.SWAYING)) heartbeat(player);
@@ -691,90 +568,55 @@ final class DrunkManager implements Listener {
         player.removePotionEffect(PotionEffectType.BLINDNESS);
         player.removePotionEffect(PotionEffectType.WEAKNESS);
         player.removePotionEffect(PotionEffectType.SLOWNESS);
-        if (lie.remove(id) != null) player.setPose(Pose.STANDING, true);
+
     }
 
-    /**
-     * Самая первая стадия: короткие рывки и маленькие подскоки. Дальше рывков нет —
-     * там игрока плавно ведёт в стороны ({@link #swayTick()}).
-     */
-    private void wobble(Player player, DrunkStage stage) {
-        if (!settings.wobble() || stage != DrunkStage.TIPSY) return;
-        if (lie.containsKey(player.getUniqueId())) return;
-        if (!standing(player)) return;
-        if (random.nextDouble() > 0.35) return;
-
-        double strength = 0.05 + random.nextDouble() * 0.04;
-        player.setVelocity(player.getVelocity().add(new Vector(
-                (random.nextDouble() - 0.5) * 2 * strength,
-                0.02,
-                (random.nextDouble() - 0.5) * 2 * strength)));
-        // Маленький подскок: ноги уже чуть заплетаются.
-        if (random.nextDouble() < 0.25) {
-            player.setVelocity(player.getVelocity().add(new Vector(0, 0.22, 0)));
-        }
-    }
-
-    /** Можно ли сейчас качать этого игрока: живой, на земле, не в транспорте и не лежит. */
     private boolean standing(Player player) {
-        if (player.isDead() || player.isInsideVehicle() || player.isGliding()
+        if (player.isDead() || player.isInsideVehicle() || player.isGliding() || player.isClimbing() || player.isInWater()
                 || player.isSwimming() || player.isSleeping() || !player.isOnGround()) return false;
         if (lie.containsKey(player.getUniqueId())) return false;
         GameMode mode = player.getGameMode();
         return mode == GameMode.SURVIVAL || mode == GameMode.ADVENTURE;
     }
 
-    /**
-     * Плавное покачивание: каждые два тика игрока мягко тянет в сторону, причём сторона
-     * меняется по синусу, а направление его же скорости мы чуть-чуть подкручиваем —
-     * поэтому он идёт дугами, а не по прямой. На высоких стадиях качает даже стоящего.
-     */
+    /** Боковое движение считаем от ввода игрока, без накопления прошлых толчков. */
     private void swayTick() {
-        if (!settings.wobble()) return;
         for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            if (player.isDead()) continue;
+            if (hold.containsKey(id) || lie.containsKey(id) || warnings.containsKey(id) || nextFall.containsKey(id)) {
+                tickStates(player);
+            }
             DrunkStage stage = stage(player);
-            if (!DrunkWalk.sways(stage)) continue;
-            if (!standing(player)) continue;
-
-            Sway walk = sway.computeIfAbsent(player.getUniqueId(), key -> new Sway(random));
-            walk.phase += walk.speed;
-            if (walk.phase > Math.PI * 2) walk.phase -= Math.PI * 2;
-
+            if (!settings.wobble() || !stage.atLeast(DrunkStage.SWAYING) || !standing(player)
+                    || player.isFlying() || player.isClimbing() || player.isInWater()) {
+                sway.remove(id);
+                continue;
+            }
+            var input = player.getCurrentInput();
+            int forward = (input.isForward() ? 1 : 0) - (input.isBackward() ? 1 : 0);
+            int side = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
+            Sway walk = sway.computeIfAbsent(id, ignored -> new Sway());
+            if (forward == 0 && side == 0) {
+                if (walk.lastStep != null && stage.atLeast(DrunkStage.WASTED) && !player.isSneaking()) {
+                    player.setVelocity(walk.lastStep.multiply(.09).setY(player.getVelocity().getY()));
+                }
+                walk.lastStep = null;
+                continue;
+            }
+            double yaw = Math.toRadians(player.getLocation().getYaw());
+            Vector dir = new Vector(-Math.sin(yaw)*forward - Math.cos(yaw)*side, 0,
+                    Math.cos(yaw)*forward - Math.sin(yaw)*side).normalize();
+            walk.lastStep = dir;
+            walk.phase += .24;
+            double drift = Math.sin(walk.phase) * DrunkWalk.sway(stage)
+                    + Math.sin(walk.phase * .43) * DrunkWalk.wander(stage) * .65;
+            if (player.isSneaking()) drift *= .2;
             Vector velocity = player.getVelocity();
-            Vector flat = new Vector(velocity.getX(), 0, velocity.getZ());
-            double speed = flat.length();
-            boolean moving = speed > 0.06;
-            // Стоять на месте на высоких стадиях не получается вовсе.
-            if (!moving && !stage.atLeast(DrunkStage.WASTED)) continue;
-
-            Vector direction = moving
-                    ? flat.clone().multiply(1 / speed)
-                    : player.getLocation().getDirection().setY(0);
-            if (direction.lengthSquared() < 1e-6) continue;
-            direction.normalize();
-
-            double factor = moving ? 1.0 : DrunkWalk.standingFactor(stage);
-            if (factor <= 0) continue;
-            double amp = DrunkWalk.sway(stage) * factor;
-            double wave = Math.sin(walk.phase);
-            Vector side = new Vector(-direction.getZ(), 0, direction.getX()).multiply(wave * amp);
-            Vector next = velocity.clone().add(side);
-
-            // «Понесло»: несколько секунд игрока тянет в одну случайную сторону,
-            // причём направление само понемногу кривится — идёт неровно.
-            if (DrunkWalk.wanders(stage)) {
-                if (walk.wanderLeft <= 0) walk.rewind(random, stage);
-                walk.wanderLeft--;
-                walk.wanderAngle += (random.nextDouble() - 0.5) * 0.12;
-                next = next.add(new Vector(Math.cos(walk.wanderAngle), 0,
-                        Math.sin(walk.wanderAngle)).multiply(walk.wanderPower));
-            }
-            if (moving) {
-                double[] curved = DrunkWalk.rotate(next.getX(), next.getZ(), wave * DrunkWalk.curve(stage));
-                next = new Vector(curved[0], next.getY(), curved[1]);
-            }
-            if (Math.hypot(next.getX(), next.getZ()) > 0.62) continue;
-            player.setVelocity(next);
+            if (velocity.lengthSquared() > .25) continue;
+            // Replace lateral drift rather than accumulating the previous impulse.
+            Vector lateral = new Vector(-dir.getZ(), 0, dir.getX());
+            player.setVelocity(velocity.add(lateral.multiply(drift - velocity.dot(lateral))));
         }
     }
 
@@ -791,10 +633,7 @@ final class DrunkManager implements Listener {
     private void vision(Player player, DrunkStage stage) {
         World world = player.getWorld();
         Location eyes = player.getEyeLocation();
-        if (stage.atLeast(DrunkStage.QUEASY)) {
-            world.spawnParticle(Particle.ITEM_SLIME,
-                    eyes.clone().add(eyes.getDirection().multiply(0.6)), 3, 0.3, 0.2, 0.3, 0.01);
-        }
+
         if (stage.atLeast(DrunkStage.EDGE)) {
             world.spawnParticle(Particle.CLOUD, eyes.clone().add(eyes.getDirection().multiply(0.8)),
                     4, 0.5, 0.3, 0.5, 0.01);
@@ -832,23 +671,28 @@ final class DrunkManager implements Listener {
         player.getWorld().playSound(at, Sound.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.4F, 0.6F);
     }
 
-    /**
-     * Приступ тошноты. Это не расписание, а шанс: на «Навеселе» стошнить может редко,
-     * с каждой стадией чаще, а в отключке — каждую секунду и даже чаще.
-     * {@code puke-rate} в настройках умножает все шансы разом.
-     */
     private void maybePuke(Player player, DrunkStage stage) {
-        double chance = stage.pukeChance() * settings.pukeRate();
-        if (chance <= 0) return;
-        // Свой сон в отключке блевать не мешает: лежачего тоже тошнит.
-        if (player.isInsideVehicle() || player.isDead()) return;
-        if (player.isSleeping() && !lie.containsKey(player.getUniqueId())) return;
-
-        int bursts = (int) Math.floor(chance);
-        if (random.nextDouble() < chance - bursts) bursts++;
-        for (int i = 0; i < bursts; i++) {
-            vomit.burst(player, settings, stage.atLeast(DrunkStage.WASTED));
+        if (!stage.atLeast(DrunkStage.QUEASY) || settings.pukeRate() <= 0
+                || player.isInsideVehicle() || player.isSleeping()) return;
+        UUID id = player.getUniqueId();
+        int now = Bukkit.getCurrentTick();
+        if (warnings.containsKey(id)) return;
+        Integer due = nextPuke.get(id);
+        int min = stage.atLeast(DrunkStage.EDGE) ? 35 : stage == DrunkStage.WASTED ? 60 : 90;
+        int delay = Math.clamp((long) (randomBetween(min, min * 2) / settings.pukeRate()), 30, 86400);
+        if (due == null && stage != DrunkStage.BLACKOUT) {
+            nextPuke.put(id, now + 20 * delay);
+            return;
         }
+        if (due != null && now - due < 0) return;
+        nextPuke.put(id, now + 20 * delay);
+        Component line = Component.text("<" + player.getName() + "> " + WARNINGS[random.nextInt(WARNINGS.length)]);
+        for (Player viewer : player.getWorld().getPlayers()) {
+            if (viewer.canSee(player) && viewer.getLocation().distanceSquared(player.getLocation()) <= 32 * 32) {
+                viewer.sendMessage(line);
+            }
+        }
+        if (random.nextInt(12) != 0) warnings.put(id, now + 30);
     }
 
     private int randomBetween(int min, int max) {
@@ -877,6 +721,7 @@ final class DrunkManager implements Listener {
     private void onStageChanged(Player player, DrunkStage from, DrunkStage to) {
         lastStage.put(player.getUniqueId(), to);
         if (from == to) return;
+        if (!to.atLeast(DrunkStage.QUEASY)) warnings.remove(player.getUniqueId());
         if (to == DrunkStage.SOBER) {
             dropBoons(player, Set.of());
             return;
@@ -962,10 +807,12 @@ final class DrunkManager implements Listener {
         boons.remove(id);
         hold.remove(id);
         sway.remove(id);
+        nextFall.remove(id);
+        nextPuke.remove(id);
+        warnings.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
-            wakeFromBed(event.getPlayer(), state);
-            event.getPlayer().setPose(Pose.STANDING, true);
+            release(event.getPlayer(), state);
         }
         save();
     }
@@ -980,10 +827,10 @@ final class DrunkManager implements Listener {
     public void onWakeUp(PlayerBedLeaveEvent event) {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        // Отключку не сбить даже сном: минута заперта наглухо.
+        // Отключку не сбить сном.
         if (hold.containsKey(id)) return;
-        // И наша временная кровать — тоже не повод трезветь.
-        if (lie.containsKey(id) || waking.contains(id)) return;
+
+        if (lie.containsKey(id)) return;
         int value = points.getOrDefault(id, 0);
         if (value <= 0) return;
         clear(player);
@@ -1002,18 +849,14 @@ final class DrunkManager implements Listener {
         event.setDamage(Math.min(event.getDamage(), 1.0));
     }
 
-    /**
-     * Игрок убирает лужу руками: ничего не выпадает, а прежний блок возвращается
-     * следующим тиком (событие срабатывает до того, как мир станет воздухом).
-     */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    public void onPuddleBreak(BlockBreakEvent event) {
-        Block block = event.getBlock();
-        BlockData old = vomit.takePuddle(block.getWorld(), block.getX(), block.getY(), block.getZ());
-        if (old == null) return;
-        event.setDropItems(false);
-        event.setExpToDrop(0);
-        Bukkit.getScheduler().runTask(plugin, () -> block.setBlockData(old, false));
+    @EventHandler(ignoreCancelled = true)
+    public void cleanPuddle(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player && vomit.clean(event.getEntity())) event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void wipePuddle(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (vomit.clean(event.getRightClicked())) event.setCancelled(true);
     }
 
     /** Лужи в выгружаемом чанке убираем сразу: иначе они остались бы навсегда. */
