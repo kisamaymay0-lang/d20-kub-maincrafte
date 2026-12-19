@@ -42,8 +42,19 @@ final class Resin implements Listener {
             var key = new NamespacedKey(plugin, id);
             Bukkit.removeRecipe(key);
             Bukkit.addRecipe(new FurnaceRecipe(key, new ItemStack(Material.RESIN_CLUMP),
-                    new RecipeChoice.ExactChoice(item(id)), .1f, 200));
+                    furnaceInput(id), .1f, 200));
         }
+    }
+
+    private RecipeChoice furnaceInput(String id) {
+        var current = item(id);
+        if (!FULL.equals(id)) return new RecipeChoice.ExactChoice(current);
+        // Pre-update exposed items still have the old name, and furnace inputs match exactly.
+        var legacy = current.clone();
+        var meta = legacy.getItemMeta();
+        meta.itemName(Component.text("Блок засохшей смолы").decoration(TextDecoration.ITALIC, false));
+        legacy.setItemMeta(meta);
+        return new RecipeChoice.ExactChoice(current, legacy);
     }
 
     void reload() {

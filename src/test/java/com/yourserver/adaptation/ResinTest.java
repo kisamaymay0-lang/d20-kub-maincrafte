@@ -7,6 +7,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ResinTest {
+    @Test void axesAndFragmentation() {
+        for (String suffix : List.of("", "_hidden", "_with_loot")) {
+            String name = "dried_resin_block" + suffix;
+            for (String axis : List.of("", "_x", "_z")) assertEquals(name, Resin.variant("f8resurs:" + name + axis));
+        }
+        assertNull(Resin.variant("minecraft:resin_block"));
+        assertEquals(org.bukkit.Material.BONE, ResinLoot.damaged(org.bukkit.Material.BONE_BLOCK));
+        assertEquals(org.bukkit.Material.BONE_MEAL, ResinLoot.damaged(org.bukkit.Material.BONE));
+    }
+
     @Test void medals() throws Exception {
         var config = MedalSettings.load(Path.of("src/main/resources/settings/medals.yml"));
         for (String id : List.of("capsule","junk","doors","surprise","python","invasive","luck","eight","barbarian")) {
