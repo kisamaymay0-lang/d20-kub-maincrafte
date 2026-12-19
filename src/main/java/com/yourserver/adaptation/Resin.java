@@ -58,12 +58,8 @@ final class Resin implements Listener {
         return stack;
     }
 
-    void give(Player player, int count) {
-        for (String id : List.of(BASE, FULL)) {
-            var stack = item(id);
-            stack.setAmount(count);
-            player.getInventory().addItem(stack).values().forEach(rest -> player.getWorld().dropItem(player.getLocation(), rest));
-        }
+    ItemStack item(boolean sealed) {
+        return item(sealed ? FULL : BASE);
     }
 
     private NamespacedKey marker(Block b) {
