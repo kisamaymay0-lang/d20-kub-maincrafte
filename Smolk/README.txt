@@ -1,7 +1,5 @@
-Смолк — прототип 1.0
-Открой smolk.bbmodel в Blockbench. Текстура встроена, рядом — отдельная копия smolk.png.
-Для проверки на тестовом сервере скопируй папку content в plugins/RPEngine/ с объединением, не заменяя другие паки. Убедись, что нет своего пространства имён smolk. Версия RPEngine 0.2.51 или новее.
-/rp reload
-/rp entities
-/rp spawn smolk:smolk
-Прими обновлённый ресурспак. Это живой враждебный зоглин с моделью, проверяй в творческом режиме, не на мирной сложности. Бег использует run. Для замены модели после правок обнови content/smolk/assets/models/smolk.bbmodel.
+Смолк — комплект анимаций. Открой smolk.bbmodel в Blockbench → Animate.
+Для существующего testpack используй Smolk-testpack.zip: распакуй в plugins/RPEngine/content/ с заменой двух файлов, /rp reload, обнови ресурспак, /rp spawn testpack:smolk.
+Отдельная папка content/smolk — альтернативный вариант для /rp spawn smolk:smolk. Не ставь оба пака сразу.
+Штатные события: spawn, idle, walk, run, attack, hurt, death. В момент 0,30 с челюсть закрывается при укусе.
+Дополнительные клипы: sniff, eat, roar, lie_down, sleep, wake_up, dig, look_around, emerge, jump. Для автоматического запуска этих клипов нужна отдельная логика. Прыжок анимирует позу, перемещение выполняет сервер.
