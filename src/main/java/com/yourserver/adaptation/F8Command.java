@@ -169,13 +169,6 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
 
-        if (args.length > 0 && args[0].equalsIgnoreCase("resin")) {
-            if (sender instanceof Player p && p.hasPermission("f8.admin")) {
-                int n = args.length > 1 && args[1].matches("[0-9]{1,2}") ? Integer.parseInt(args[1]) : 1;
-                plugin.resin.give(p, Math.clamp(n, 1, 64));
-            } else sender.sendMessage("§cНужен игрок с правом f8.admin");
-            return true;
-        }
         // /f8 drunk — шкала опьянения: своя или чужая (для админа).
         if (args.length > 0 && args[0].equalsIgnoreCase("drunk")) {
             return drunk(sender, args);
@@ -346,8 +339,11 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             );
         }
 
+        inventory.setItem(14, createTaggedItem(plugin.resin.item(false), "resin_plain"));
+        inventory.setItem(15, createTaggedItem(plugin.resin.item(true), "resin_sealed"));
+
         inventory.setItem(
-                15,
+                16,
                 createMenuItem(
                         Material.NOTE_BLOCK,
                         "§fАПВШ",
@@ -908,11 +904,12 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return;
         }
 
-        if (title.equals(ITEM_TITLE) && ITEM_CATALOG.contains(id)) {
+        boolean resin = title.equals(BLOCK_TITLE) && ("resin_plain".equals(id) || "resin_sealed".equals(id));
+        if (resin || (title.equals(ITEM_TITLE) && ITEM_CATALOG.contains(id))) {
             Inventory source = event.getView().getTopInventory();
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (player.isOnline() && player.hasPermission("f8.admin") && player.getOpenInventory().getTopInventory() == source) {
-                    giveItem(player, catalogItem(id)); // Настоящий предмет с игровыми PDC/едой, без метки кнопки меню.
+                    giveItem(player, resin ? plugin.resin.item("resin_sealed".equals(id)) : catalogItem(id)); // Настоящий предмет с игровыми PDC/едой, без метки кнопки меню.
                     player.closeInventory();
                 }
             });
