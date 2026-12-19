@@ -49,7 +49,7 @@ final class Resin implements Listener {
     }
 
     private ItemStack item(String id) {
-        ItemStack stack = new ItemStack(Material.RESIN_BLOCK);
+        ItemStack stack = new ItemStack(Material.CALCITE);
         var meta = stack.getItemMeta();
         meta.itemName(Component.text("Блок засохшей смолы").decoration(TextDecoration.ITALIC, false));
         meta.setItemModel(new NamespacedKey("f8resurs", id));
@@ -73,7 +73,7 @@ final class Resin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void place(BlockPlaceEvent e) {
         var stack = e.getItemInHand();
-        if (stack.getType() != Material.RESIN_BLOCK) return;
+        if (stack.getType() != Material.CALCITE) return;
         String id = stack.getItemMeta().getPersistentDataContainer().get(itemKey, PersistentDataType.STRING);
         if (!BASE.equals(id) && !FULL.equals(id)) return;
         Block b = e.getBlockPlaced();
@@ -118,7 +118,7 @@ final class Resin implements Listener {
         var chunk = b.getChunk().getPersistentDataContainer();
         boolean imported = b.getWorld().getEnvironment() == World.Environment.NETHER
                 && player.getUniqueId().toString().equals(chunk.get(marker(b), PersistentDataType.STRING));
-        if (imported) chunk.remove(marker(b));
+        if (b.getWorld().getEnvironment() == World.Environment.NETHER) chunk.remove(marker(b));
         if (!drops) return;
         Location at = b.getLocation().add(.5, .04, .5);
         if (!open) {
