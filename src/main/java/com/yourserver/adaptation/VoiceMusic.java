@@ -105,7 +105,11 @@ final class VoiceMusic {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 MusicVoiceBridge current = bridge;
                 if (current == null || stopping || active.get(sessionId) != token) return;
-                current.play(sessionId, location.clone(), audio.playback(frames, aged == null ? frames : aged, level), distance);
+                List<byte[]> stream = audio.playback(frames, aged == null ? frames : aged, level,
+                        newLevel -> java.util.concurrent.CompletableFuture.supplyAsync(() ->
+                                active.get(sessionId) == token ? framesOf(songId, newLevel) : null,
+                                decoder).exceptionally(error -> null));
+                current.play(sessionId, location.clone(), stream, distance);
             });
         });
     }
