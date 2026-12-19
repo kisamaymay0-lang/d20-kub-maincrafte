@@ -34,13 +34,9 @@ import java.util.Random;
  *       <b>лицевой части головы</b> (чуть впереди глаз и чуть ниже), летят по инерции
  *       туда, куда игрок смотрит, и по дуге падают вниз. Долетев до земли, шлёпаются,
  *       брызгают частицами и растворяются. Их видит любой рядом — в этом и зрелище.</li>
- *   <li><b>Лужи</b> — настоящие блоки (ил, слизь, земля), но их ставит сам плагин: только
- *       на природный пол, только в пустое место, и через {@code puddles-seconds} они
- *       убираются сами. Старый блок запоминается и возвращается — мир не портится.</li>
+ *   <li><b>Лужи</b> — тонкие BlockDisplay на поверхности пола с Interaction для уборки.
+ *       Ничего не ставим в мир и не меняем при очистке.</li>
  * </ul>
- *
- * <p>Лужи не появляются на постройках: пол под ними должен быть из «природного» списка
- * ({@code natural-floor} в настройках). Доски, кирпич и стекло в него не входят.
  *
  * <p>Всё считается по лимитам: одновременно не больше {@code phantom-max} фантомов и
  * {@code puddles-max} луж, поэтому даже вечеринка на двадцать человек не просадит TPS.
@@ -74,7 +70,7 @@ final class Vomit {
         }
     }
 
-    /** Одна лужа: где стоит, что было до неё и когда убирать. */
+    /** Одна лужа: позиция, визуальная часть, область клика и срок жизни. */
     private record Puddle(World world, int x, int y, int z, BlockDisplay display, org.bukkit.entity.Interaction hit, long expireTick) {
     }
 
@@ -90,7 +86,6 @@ final class Vomit {
             Material.SLIME_BLOCK
     };
 
-    /** Куда можно ставить лужу: только в пустое место, траву и снег — ничего не ломаем. */
     private final List<Phantom> phantoms = new ArrayList<>();
     private final List<Puddle> puddles = new ArrayList<>();
     private final Map<String, Integer> puddlesByChunk = new HashMap<>();
@@ -355,7 +350,7 @@ final class Vomit {
                 new Quaternionf());
     }
 
-    /** Лужа исчезла: вернуть на её место прежний блок и брызнуть напоследок. */
+    /** Лужа исчезла: убрать обе сущности и брызнуть напоследок. */
     private void restore(Puddle puddle) {
         World world = puddle.world();
         String key = chunkKey(world, puddle.x(), puddle.z());
