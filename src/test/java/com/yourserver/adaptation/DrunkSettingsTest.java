@@ -36,7 +36,7 @@ final class DrunkSettingsTest {
     void безФайлаРаботаютЗначенияПоУмолчанию() {
         DrunkSettings settings = DrunkSettings.parse(null);
 
-        assertEquals(50, settings.scale(), "шкала 50, как в таблице");
+        assertEquals(88, settings.scale(), "шкала 88, как в таблице");
         assertEquals(600, settings.decayTicks(), "1 единица за 30 секунд");
         assertTrue(settings.hangover());
         assertTrue(settings.slurredChat());
@@ -55,7 +55,7 @@ final class DrunkSettingsTest {
         yaml.loadFromString(Files.readString(path));
         DrunkSettings settings = DrunkSettings.parse(yaml.getConfigurationSection("drunk"));
 
-        assertEquals(50, settings.scale());
+        assertEquals(88, settings.scale());
         assertEquals(600, settings.decayTicks());
         assertEquals(60, settings.puddleSeconds());
         assertEquals(16, settings.phantomMax());
@@ -63,7 +63,7 @@ final class DrunkSettingsTest {
         assertTrue(settings.puddleMaterials().contains(Material.MUD), settings.puddleMaterials().toString());
         assertTrue(settings.puddleMaterials().contains(Material.SLIME_BLOCK));
 
-        assertEquals(27, settings.pointsFor(DrunkStage.QUEASY), "27 из 50 — это «Укачало»");
+        assertEquals(27, settings.pointsFor(DrunkStage.QUEASY), "27 из 88 — это «Укачало»");
         assertEquals(1, settings.pointsFor(DrunkStage.TIPSY));
     }
 
@@ -81,7 +81,7 @@ final class DrunkSettingsTest {
     @Test
     void пустойРазделОставляетУмолчания() {
         DrunkSettings settings = DrunkSettings.parse(section("drunk: {}"));
-        assertEquals(50, settings.scale());
+        assertEquals(88, settings.scale());
         assertEquals(600, settings.decayTicks());
         assertTrue(settings.puddles());
     }
@@ -159,8 +159,8 @@ final class DrunkSettingsTest {
         assertFalse(settings.puddles());
         assertEquals(30, settings.puddleSeconds());
         assertEquals(4, settings.phantomMax());
-        // Порог стадии пересчитался вместе со шкалой: 27 из 50 = 54 из 100.
-        assertEquals(54, settings.pointsFor(DrunkStage.QUEASY));
+        // Порог стадии пересчитался вместе со шкалой: 27 из 88 = 31 из 100.
+        assertEquals(31, settings.pointsFor(DrunkStage.QUEASY));
 
         DrunkSettings broken = DrunkSettings.parse(section("""
                 drunk:

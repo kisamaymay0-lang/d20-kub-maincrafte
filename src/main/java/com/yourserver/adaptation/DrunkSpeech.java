@@ -106,8 +106,8 @@ final class DrunkSpeech {
             case SWAYING -> SWAYING;
             case QUEASY -> QUEASY;
             case WASTED -> WASTED;
-            case EDGE -> EDGE;
-            case BLACKOUT -> BLACKOUT;
+            case EDGE, REELING, LOST -> EDGE;
+            case COLLAPSING, RUINED, BLACKOUT -> BLACKOUT;
         };
         if (style == null) return message;
 

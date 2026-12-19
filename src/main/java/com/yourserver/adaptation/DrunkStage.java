@@ -15,7 +15,7 @@ import java.util.Locale;
  *
  * Пороги записаны для шкалы 0…{@link #MAX_POINTS}. Если владелец поменяет размер шкалы
  * в {@code settings/drunk.yml}, {@link #of(int, int)} пересчитает границы сам:
- * 30 из 60 — это те же 25 из 50, то есть «Шатает».
+ * 44 из 88 — это половина шкалы.
  */
 enum DrunkStage {
 
@@ -33,11 +33,14 @@ enum DrunkStage {
     WASTED("В стельку", 37, 45),
     /** Слепота пульсами, звуки приглушены. */
     EDGE("Край", 46, 49),
-    /** Отключка: темнота на несколько секунд и похмелье. */
-    BLACKOUT("Отключка", 50, 50);
+    REELING("Заносит", 50, 61),
+    LOST("Без руля", 62, 73),
+    COLLAPSING("Ноги не держат", 74, 81),
+    RUINED("В хлам", 82, 87),
+    BLACKOUT("Отключка", 88, 88);
 
     /** Шкала, для которой записаны пороги. */
-    static final int MAX_POINTS = 50;
+    static final int MAX_POINTS = 88;
 
     private final String title;
     private final int from;
@@ -54,12 +57,12 @@ enum DrunkStage {
         return title;
     }
 
-    /** Первое значение шкалы (для эталонных 50). */
+    /** Первое значение шкалы (для эталонных 88). */
     int from() {
         return from;
     }
 
-    /** Последнее значение шкалы (для эталонных 50). */
+    /** Последнее значение шкалы (для эталонных 88). */
     int to() {
         return to;
     }
@@ -86,23 +89,41 @@ enum DrunkStage {
         return ordinal() >= other.ordinal();
     }
 
-    /**
-     * Сколько приступов тошноты набегает за одну секунду на этой стадии.
-     *
-     * <p>Это именно средняя частота, а не расписание: на «Навеселе» шанс совсем
-     * маленький, а к «Отключке» доходит до «каждую секунду» (и чуть чаще).
-     * Дробная часть — это шанс на дополнительный приступ в ту же секунду.
-     */
-    double pukeChance() {
+    int nauseaInterval() {
         return switch (this) {
-            case SOBER -> 0.0;
-            case TIPSY -> 0.02;
-            case TALKATIVE -> 0.05;
-            case SWAYING -> 0.12;
-            case QUEASY -> 0.30;
-            case WASTED -> 0.60;
-            case EDGE -> 1.0;
-            case BLACKOUT -> 1.5;
+            case QUEASY -> 55;
+            case WASTED -> 30;
+            case EDGE -> 20;
+            case REELING -> 14;
+            case LOST -> 9;
+            case COLLAPSING -> 6;
+            case RUINED -> 4;
+            case BLACKOUT -> 3;
+            default -> 0;
+        };
+    }
+
+    double stumbleChance() {
+        return switch (this) {
+            case WASTED -> .025;
+            case EDGE -> .065;
+            case REELING -> .10;
+            case LOST -> .17;
+            case COLLAPSING -> .25;
+            case RUINED -> .38;
+            default -> 0;
+        };
+    }
+
+    double staggerSpeed() {
+        return switch (this) {
+            case WASTED -> .035;
+            case EDGE -> .055;
+            case REELING -> .085;
+            case LOST -> .135;
+            case COLLAPSING -> .17;
+            case RUINED, BLACKOUT -> .22;
+            default -> 0;
         };
     }
 

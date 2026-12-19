@@ -80,6 +80,7 @@ record DrunkSettings(int scale,
         if (section == null) return base;
 
         int scale = (int) clamp(section.getInt("scale", base.scale()), 5, 1000);
+        if (scale == 50) scale = DrunkStage.MAX_POINTS; // Old shipped settings.
         int decay = (int) clamp(section.getInt("decay-ticks", base.decayTicks()), 20, 20 * 60 * 60);
 
         int puddleSeconds = (int) clamp(section.getInt("puddles-seconds", base.puddleSeconds()), 5, 600);

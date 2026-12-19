@@ -27,36 +27,40 @@ final class DrunkStageTest {
         assertEquals(DrunkStage.WASTED, DrunkStage.of(45));
         assertEquals(DrunkStage.EDGE, DrunkStage.of(46));
         assertEquals(DrunkStage.EDGE, DrunkStage.of(49));
-        assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(50));
+        assertEquals(DrunkStage.REELING, DrunkStage.of(50));
+        assertEquals(DrunkStage.LOST, DrunkStage.of(62));
+        assertEquals(DrunkStage.COLLAPSING, DrunkStage.of(74));
+        assertEquals(DrunkStage.RUINED, DrunkStage.of(87));
+        assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(88));
         assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(999), "выше шкалы — всё равно отключка");
         assertEquals(DrunkStage.SOBER, DrunkStage.of(-5), "минус — это трезв");
     }
 
     @Test
     void блеватьТянетВсёЧащеСКаждойСтадией() {
-        assertEquals(0.0, DrunkStage.SOBER.pukeChance());
-        double previous = DrunkStage.SOBER.pukeChance();
+        int previous = Integer.MAX_VALUE;
+        double speed = 0;
         for (DrunkStage stage : DrunkStage.values()) {
-            if (stage == DrunkStage.SOBER) continue;
-            assertTrue(stage.pukeChance() > previous, "частота растёт: " + stage);
-            previous = stage.pukeChance();
+            assertTrue(stage.staggerSpeed() >= speed);
+            speed = stage.staggerSpeed();
+            if (!stage.atLeast(DrunkStage.QUEASY)) continue;
+            assertTrue(stage.nauseaInterval() > 0 && stage.nauseaInterval() < previous);
+            previous = stage.nauseaInterval();
         }
-        assertTrue(DrunkStage.TIPSY.pukeChance() > 0, "уже на первой стадии может стошнить");
-        assertTrue(DrunkStage.EDGE.pukeChance() >= 1.0, "на «Краю» — каждую секунду");
-        assertTrue(DrunkStage.BLACKOUT.pukeChance() > 1.0, "в отключке — даже чаще секунды");
+        assertTrue(DrunkStage.RUINED.stumbleChance() > DrunkStage.LOST.stumbleChance());
     }
 
     @Test
     void другаяШкалаПересчитываетПороги() {
         // 30 из 60 — это те же 25 из 50, то есть «Шатает».
-        assertEquals(DrunkStage.SWAYING, DrunkStage.of(30, 60));
-        assertEquals(DrunkStage.SWAYING, DrunkStage.of(15, 30));
+        assertEquals(DrunkStage.WASTED, DrunkStage.of(30, 60));
+        assertEquals(DrunkStage.WASTED, DrunkStage.of(15, 30));
         assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(60, 60));
         assertEquals(DrunkStage.SOBER, DrunkStage.of(0, 60));
         // 8 из 100 — это 4 из 50: ещё «навеселе».
         assertEquals(DrunkStage.TIPSY, DrunkStage.of(8, 100));
         // Нулевая шкала не должна ронять расчёт.
-        assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(50, 0));
+        assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(88, 0));
     }
 
     @Test
@@ -81,6 +85,6 @@ final class DrunkStageTest {
         assertEquals("wasted", DrunkStage.WASTED.id());
         assertEquals(45, DrunkStage.WASTED.to());
         assertEquals(37, DrunkStage.WASTED.from());
-        assertEquals(50, DrunkStage.MAX_POINTS);
+        assertEquals(88, DrunkStage.MAX_POINTS);
     }
 }
