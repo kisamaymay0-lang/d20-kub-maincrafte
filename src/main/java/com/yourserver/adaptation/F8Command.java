@@ -169,6 +169,13 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
 
+        if (args.length > 0 && args[0].equalsIgnoreCase("resin")) {
+            if (sender instanceof Player p && p.hasPermission("f8.admin")) {
+                int n = args.length > 1 && args[1].matches("[0-9]{1,2}") ? Integer.parseInt(args[1]) : 1;
+                plugin.resin.give(p, Math.clamp(n, 1, 64));
+            } else sender.sendMessage("§cНужен игрок с правом f8.admin");
+            return true;
+        }
         // /f8 drunk — шкала опьянения: своя или чужая (для админа).
         if (args.length > 0 && args[0].equalsIgnoreCase("drunk")) {
             return drunk(sender, args);

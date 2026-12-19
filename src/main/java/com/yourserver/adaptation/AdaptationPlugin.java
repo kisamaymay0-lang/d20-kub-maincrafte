@@ -78,6 +78,7 @@ public class AdaptationPlugin extends JavaPlugin implements Listener {
     private BambooBarrel bambooBarrel;
     /** Опьянение: невидимая шкала, стадии, тошнота и похмелье. */
     private DrunkManager drunk;
+    Resin resin;
     /** Сигарета из /f8: тикает шкалу тяги и дым, поэтому нужен доступ на выключении. */
     private Cigarette cigarette;
     /** Политые кораллы: список живёт в файле, поэтому нужен доступ на выключении. */
@@ -260,6 +261,8 @@ public void onEnable() {
     getServer().getPluginManager().registerEvents(bambooBarrel, this);
 
     // Опьянение: шкала, стадии и «шумные» эффекты (фантомные блоки, шатание, похмелье).
+    resin = new Resin(this);
+    getServer().getPluginManager().registerEvents(resin, this);
     drunk = new DrunkManager(this);
     getServer().getPluginManager().registerEvents(drunk, this);
     drunk.start();
@@ -577,6 +580,7 @@ public void onEnable() {
         if (drunk != null) {
             // Опьянение: settings/drunk.yml (шкала, затухание, тошнота).
             drunk.loadSettings();
+            resin.reload();
         }
         if (shotGlass != null) {
             // Список рюмок: shaker.glass-models.

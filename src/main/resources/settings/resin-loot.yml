@@ -1,0 +1,36 @@
+# Веса количества 1..8 предметов и 1..4 групп мобов по уровням Удачи 0..3.
+resin:
+  amounts:
+    - [120,230,270,200,100,50,25,5]
+    - [90,200,260,220,130,60,30,10]
+    - [60,160,240,240,160,80,45,15]
+    - [30,120,200,250,200,120,60,20]
+  groups:
+    - [100,0,0,0]
+    - [65,35,0,0]
+    - [35,45,20,0]
+    - [15,35,35,15]
+  kinds: [55,35,10]
+  # Строки: материал вес максимум. Для существ максимум не нужен.
+  pools:
+    common:
+      weight: 32
+      entries: [RAW_IRON 32 8, RAW_COPPER 23 8, COAL 20 8, RAW_GOLD 10 5, REDSTONE 8 8, LAPIS_LAZULI 7 8]
+    valuable:
+      weight: 23
+      entries: [RAW_GOLD 27 6, LAPIS_LAZULI 22 8, REDSTONE 18 8, DIAMOND 13 3, EMERALD 8 3, RAW_IRON 12 8]
+    crystals:
+      weight: 12
+      entries: [AMETHYST_SHARD 42 8, CALCITE 18 6, SMOOTH_BASALT 10 6, AMETHYST_BLOCK 10 2, SMALL_AMETHYST_BUD 8 3, MEDIUM_AMETHYST_BUD 6 2, LARGE_AMETHYST_BUD 4 2, AMETHYST_CLUSTER 2 1]
+    fossils:
+      weight: 10
+      entries: [BONE 55 8, BONE_MEAL 20 8, BONE_BLOCK 15 2, FLINT 10 5]
+    veins:
+      weight: 8
+      entries: [IRON_ORE 20 3, GOLD_ORE 15 2, COPPER_ORE 12 3, COAL_ORE 8 3, LAPIS_ORE 10 2, REDSTONE_ORE 10 2, DIAMOND_ORE 8 2, EMERALD_ORE 3 1, RAW_IRON_BLOCK 6 1, RAW_COPPER_BLOCK 5 1, RAW_GOLD_BLOCK 3 1]
+    junk:
+      weight: 5
+      entries: [GRAVEL 18 8, FLINT 16 8, TUFF 14 8, ANDESITE 10 8, DIORITE 10 8, GRANITE 10 8, POINTED_DRIPSTONE 10 5, CLAY_BALL 5 5, RESIN_CLUMP 7 4]
+    mobs:
+      weight: 10
+      entries: [CAVE_SPIDER 20, SILVERFISH 18, ZOMBIE 15, BAT 15, RABBIT 10, SLIME 8, SPIDER 5, CHICKEN 4, FOX 3, KILLER 1, JOCKEY 1]

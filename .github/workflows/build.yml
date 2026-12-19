@@ -149,6 +149,12 @@ jobs:
     - name: Package balance textures and font
       run: cd docs/balance && zip -r ../../balance.zip assets
 
+    - name: Package resin add-ons
+      run: |
+        (cd docs/resin/pack && zip -r ../../../resin-resources.zip assets)
+        (cd docs/resin/engine && zip -r ../../../resin-craftengine.zip configuration)
+        cp src/main/resources/settings/{resin-loot,medals}.yml .
+
     - name: Upload Artifact
       if: steps.maven.outputs.exit_code == '0'
       uses: actions/upload-artifact@v4
@@ -157,6 +163,9 @@ jobs:
         path: |
           f8-defocus.zip
           balance.zip
+          resin-*.zip
+          resin-loot.yml
+          medals.yml
           target/*.jar
           docs/f8resurspack-fixed.zip
           docs/craftengine-blocks/**
@@ -176,4 +185,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp target/*.jar f8-plugin.jar
-          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar f8-defocus.zip balance.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
+          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar f8-defocus.zip balance.zip resin-*.zip resin-loot.yml medals.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest

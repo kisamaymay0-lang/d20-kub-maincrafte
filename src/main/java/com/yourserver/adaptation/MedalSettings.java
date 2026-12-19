@@ -52,13 +52,20 @@ final class MedalSettings {
     final SandwichSpec sandwichAllKinds;
     final SandwichSpec sandwichIceCaviar;
     private final Map<String, DrinkSpec> drinkMedals;
+
+    ProfileMedal resin(String id) {
+        String source = "resin_" + id;
+        Text text = medalTexts.get(source);
+        return text == null ? null : new ProfileMedal(java.util.UUID.randomUUID(), text.metal(), text.title(),
+                text.reasons(), System.currentTimeMillis(), source);
+    }
     /** Тексты медалей из файла: по source — то, что должно быть написано у игрока. */
     private final Map<String, Text> medalTexts;
     private final List<String> problems;
 
     private MedalSettings(Map<ProfileMedal.Metal, Style> styles, Map<String, String> messages, String title, List<String> reasons,
                           SandwichSpec sandwichAllKinds, SandwichSpec sandwichIceCaviar,
-                          Map<String, DrinkSpec> drinkMedals, List<String> problems) {
+                          Map<String, DrinkSpec> drinkMedals, Map<String, Text> resin, List<String> problems) {
         this.styles = Map.copyOf(styles); this.messages = Map.copyOf(messages);
         astronomyTitle = title; astronomyReasons = List.copyOf(reasons);
         this.sandwichAllKinds = sandwichAllKinds; this.sandwichIceCaviar = sandwichIceCaviar;
@@ -67,7 +74,7 @@ final class MedalSettings {
         this.problems = List.copyOf(problems);
         // Названия и заслуги всегда берутся из файла, а не запоминаются в профиле:
         // правка medals.yml должна быть видна в игре сразу.
-        Map<String, Text> texts = new HashMap<>();
+        Map<String, Text> texts = new HashMap<>(resin);
         if (sandwichAllKinds.filled()) {
             texts.put(ProfileMedal.SANDWICH_ALL_KINDS,
                     new Text(sandwichAllKinds.metal(), sandwichAllKinds.title(), sandwichAllKinds.reasons()));
@@ -139,7 +146,7 @@ final class MedalSettings {
         messages.put("no-permission", "<red>Нет прав управлять медалями.</red>");
         return new MedalSettings(styles, messages, "Астрономия!", List.of("Собрано 1 созвездие."),
                 SandwichSpec.disabled(ProfileMedal.Metal.GOLD), SandwichSpec.disabled(ProfileMedal.Metal.COPPER),
-                Map.of(), List.of());
+                Map.of(), Map.of(), List.of());
     }
 
     static MedalSettings load(Path file) throws Exception {
@@ -164,10 +171,19 @@ final class MedalSettings {
         List<String> reasons = yaml.isList("astronomy.reasons") ? yaml.getStringList("astronomy.reasons") : defaults.astronomyReasons;
         // Те же ограничения, что у выдаваемой медали; неправильный конфиг не заменит действующий.
         ProfileMedal validation = new ProfileMedal(java.util.UUID.randomUUID(), ProfileMedal.Metal.COPPER, title, reasons, 0, "");
+        Map<String, Text> resin = new HashMap<>();
+        var section = yaml.getConfigurationSection("smola");
+        if (section != null) for (String id : section.getKeys(false)) {
+            var metal = ProfileMedal.Metal.parse(section.getString(id + ".metal", ""));
+            var medal = new ProfileMedal(java.util.UUID.randomUUID(), metal, section.getString(id + ".title"),
+                    section.getStringList(id + ".reasons"), 0, "resin_" + id);
+            if (medal.reasons().size() != metal.ordinal() + 1) throw new IllegalArgumentException("smola." + id);
+            resin.put(medal.source(), new Text(metal, medal.title(), medal.reasons()));
+        }
         MedalSettings settings = new MedalSettings(styles, messages, validation.title(), validation.reasons(),
                 sandwichSpec(yaml, "sandwiches.all-kinds", ProfileMedal.Metal.GOLD),
                 sandwichSpec(yaml, "sandwiches.ice-caviar", ProfileMedal.Metal.COPPER),
-                drinkSpecs(yaml, problems), problems);
+                drinkSpecs(yaml, problems), resin, problems);
         for (String key : messages.keySet()) settings.message(key, "Player", "Медную медаль", "Медаль", 1, "Ошибка");
         return settings;
     }
