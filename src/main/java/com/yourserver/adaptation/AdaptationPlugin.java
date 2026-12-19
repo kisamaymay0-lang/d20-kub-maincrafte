@@ -261,6 +261,7 @@ public void onEnable() {
     getServer().getPluginManager().registerEvents(bambooBarrel, this);
 
     // Опьянение: шкала, стадии и «шумные» эффекты (фантомные блоки, шатание, похмелье).
+    new SmolkMovement(this);
     resin = new Resin(this);
     getServer().getPluginManager().registerEvents(resin, this);
     drunk = new DrunkManager(this);

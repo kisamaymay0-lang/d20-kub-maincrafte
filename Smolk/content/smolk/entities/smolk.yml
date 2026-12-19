@@ -5,7 +5,9 @@ smolk:
   name-visible: false
   height: 2.0
   scale: 1.0
-  turn: 0
+  turn: 180
+  head-bone: head
+  tags: [f8_smolk]
   speed: 1.15
   ai: true
   silent: true
