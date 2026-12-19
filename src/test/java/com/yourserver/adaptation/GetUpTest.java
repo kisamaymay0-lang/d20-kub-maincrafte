@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GetUpTest {
     @Test void requiresFreshPressAndBouncesAtEdges() {
-        var round = new GetUp(DrunkStage.WASTED, new Random(1));
+        var round = new GetUp(DrunkStage.BLACKOUT, new Random(1));
         for (int i = 0; i < 80; i++) {
             assertFalse(round.tick(GetUp.SHIFT));
             assertNull(round.tone);
