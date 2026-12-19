@@ -52,12 +52,12 @@ final class DrunkStageTest {
 
     @Test
     void другаяШкалаПересчитываетПороги() {
-        // 30 из 60 — это те же 25 из 50, то есть «Шатает».
+        // 30 из 60 — это те же 44 из 88, то есть «В стельку».
         assertEquals(DrunkStage.WASTED, DrunkStage.of(30, 60));
         assertEquals(DrunkStage.WASTED, DrunkStage.of(15, 30));
         assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(60, 60));
         assertEquals(DrunkStage.SOBER, DrunkStage.of(0, 60));
-        // 8 из 100 — это 4 из 50: ещё «навеселе».
+        // 8 из 100 — это 7 из 88: ещё «навеселе».
         assertEquals(DrunkStage.TIPSY, DrunkStage.of(8, 100));
         // Нулевая шкала не должна ронять расчёт.
         assertEquals(DrunkStage.BLACKOUT, DrunkStage.of(88, 0));

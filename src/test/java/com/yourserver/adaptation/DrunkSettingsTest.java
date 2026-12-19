@@ -79,6 +79,11 @@ final class DrunkSettingsTest {
     }
 
     @Test
+    void oldDefaultScaleMigrates() {
+        assertEquals(88, DrunkSettings.parse(section("drunk:\n  scale: 50")).scale());
+    }
+
+    @Test
     void пустойРазделОставляетУмолчания() {
         DrunkSettings settings = DrunkSettings.parse(section("drunk: {}"));
         assertEquals(88, settings.scale());

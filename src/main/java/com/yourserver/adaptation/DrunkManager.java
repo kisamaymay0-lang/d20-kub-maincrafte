@@ -133,7 +133,7 @@ final class DrunkManager implements Listener {
     // The local client predicts a standing pose in open space. Give only that client
     // a low ceiling without placing anything in the world or obstructing other players.
     private void keepProne(Player player) {
-        if (player.getPose() != Pose.SWIMMING) player.setPose(Pose.SWIMMING, true);
+        if (player.getPose() != Pose.SWIMMING || !ceilings.containsKey(player.getUniqueId())) player.setPose(Pose.SWIMMING, true);
         Location feet = player.getLocation();
         Location roof = feet.getBlock().getLocation();
         roof.setY(Math.ceil(feet.getY() + .60));
@@ -640,6 +640,10 @@ final class DrunkManager implements Listener {
                 }
                 walk.phase += .4;
                 walk.heading += .16 * Math.sin(walk.phase);
+                if (stage.atLeast(DrunkStage.LOST)) {
+                    // Suppress walking input only while grounded. Velocity still moves the player.
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 5, 6, true, false, false));
+                }
                 double speed = stage.staggerSpeed() * (.95 + .35 * Math.sin(2 * walk.phase));
                 if (player.isSneaking()) speed *= stage.atLeast(DrunkStage.LOST) ? .75 : .3;
                 Vector velocity = player.getVelocity();
@@ -767,20 +771,23 @@ final class DrunkManager implements Listener {
     }
 
     /**
-     * Смена стадии. Игроку про шкалу не сообщаем ничего: только звук, а баффы прошлой
+     * Смена стадии. Игроку про шкалу не сообщаем ничего. Баффы прошлой
      * стадии снимаем сразу, чтобы они не тянулись за игроком вниз по лестнице.
      */
     private void onStageChanged(Player player, DrunkStage from, DrunkStage to) {
         lastStage.put(player.getUniqueId(), to);
         if (from == to) return;
-        if (!to.atLeast(DrunkStage.QUEASY)) warnings.remove(player.getUniqueId());
+        if (!to.atLeast(DrunkStage.QUEASY)) {
+            warnings.remove(player.getUniqueId());
+            nextPuke.remove(player.getUniqueId());
+        }
         if (to == DrunkStage.SOBER) {
             dropBoons(player, Set.of());
             return;
         }
         applyBoons(player, to);
         // Never inherit a mild stage's long wait after drinking more.
-        if (to.ordinal() > from.ordinal() && to.atLeast(DrunkStage.QUEASY)) {
+        if (to.ordinal() > from.ordinal() && to.atLeast(DrunkStage.REELING)) {
             int due = Bukkit.getCurrentTick() + Math.min(10, to.nauseaInterval()) * 10;
             nextPuke.merge(player.getUniqueId(), due, (old, earlier) -> old - earlier < 0 ? old : earlier);
         }
