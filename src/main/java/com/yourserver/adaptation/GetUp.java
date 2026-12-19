@@ -7,12 +7,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
 
 /** Balance attempt, updated once per server tick. Positions are in track cells. */
 final class GetUp {
-    enum Tone { HIT, MISS, WIN, START }
+    enum Tone { HIT, WIN, START }
     static final int A = 2, D = 8, SHIFT = 16;
-    private static final int RADIUS = 15, HALF_ZONE = 2, DOTS = 15;
+    private static final int RADIUS = 12, HALF_ZONE = 2, DOTS = 15;
     private final int goal;
+    private final Random random;
     private final double phase;
-    private int keys = SHIFT, age, cooldown;
+    private double destination;
+    private int changeAt;
+    private int keys = SHIFT, age;
     private double position, velocity, target, progress;
     private boolean active;
     Tone tone;
@@ -27,6 +30,7 @@ final class GetUp {
             case EDGE -> 30;
             default -> 20;
         };
+        this.random = random;
         phase = random.nextDouble() * Math.PI * 2;
     }
 
@@ -36,35 +40,35 @@ final class GetUp {
         tone = null;
         boolean start = (input & SHIFT) != 0 && (keys & SHIFT) == 0;
         keys = input;
-        if (cooldown > 0) {
-            cooldown--;
-            return false;
-        }
         if (!active) {
             if (start) {
                 active = true;
                 tone = Tone.START;
                 position = velocity = progress = 0;
                 age = 0;
-                target = 7 * Math.sin(phase);
+                target = 0;
             }
             return false;
         }
         age++;
         // Cap fatigue after 20 seconds so a long attempt remains playable.
         double fatigue = Math.min(1, age / 400.0);
-        int direction = ((input & D) != 0 ? 1 : 0) - ((input & A) != 0 ? 1 : 0);
+        // Horizontal gravity: D lifts, releasing it lets the zone fall, A pulls harder.
+        double thrust = (input & D) != 0 ? .105 : (input & A) != 0 ? -.16 : -.065;
         double drift = Math.sin(age * .11 + phase) + .5 * Math.sin(age * .047);
-        velocity = velocity * (.72 + .15 * fatigue) + direction * (.19 + .06 * fatigue)
-                + drift * (.026 + .055 * fatigue);
+        velocity = Math.clamp(velocity * (.87 + .07 * fatigue) + thrust * (1 + .25 * fatigue)
+                + drift * (.008 + .024 * fatigue), -1.1, 1.1);
         position += velocity;
-        target = 7 * Math.sin(phase + age * .039) + 2 * Math.sin(age * .073);
-        if (Math.abs(position) > RADIUS + .5) {
-            active = false;
-            cooldown = 40;
-            tone = Tone.MISS;
-            return false;
+        int limit = RADIUS - HALF_ZONE - 1; // leave both decorative caps intact
+        if (Math.abs(position) > limit) {
+            position = Math.copySign(limit, position);
+            velocity *= -.43;
         }
+        if (age >= changeAt) {
+            destination = random.nextInt(-limit, limit + 1);
+            changeAt = age + random.nextInt(20, 49);
+        }
+        target += Math.clamp((destination - target) * .13, -.43, .43);
         int before = dots();
         if (Math.abs(Math.round(position) - Math.round(target)) <= HALF_ZONE) {
             progress++;
@@ -85,12 +89,11 @@ final class GetUp {
     }
 
     Component prompt() {
-        if (cooldown > 0) return Component.empty();
-        if (!active) return Component.text("Нажмите Shift, чтобы попробовать встать", NamedTextColor.YELLOW);
+        if (!active) return Component.text("Shift — встать", NamedTextColor.YELLOW);
         var row = new StringBuilder();
         tile(row, (keys & A) == 0 ? 1 : 2);
         row.append('\ue122');
-        int center = (int) Math.round(target);
+        int center = (int) Math.round(position);
         for (int i = -RADIUS; i <= RADIUS; i++) {
             int offset = i - center;
             tile(row, i == -RADIUS ? 5 : i == RADIUS ? 7 : offset == -HALF_ZONE ? 8
@@ -98,14 +101,14 @@ final class GetUp {
         }
         row.append('\ue122');
         tile(row, (keys & D) == 0 ? 3 : 4);
-        // Rewind from x=144 to cursor, then to x=42 for the 60px progress row.
-        int x = 70 + 4 * (int) Math.round(position);
-        row.append("\ue11c".repeat((146 - x) / 4)).append('\ue122');
+        // Rewind from x=120 to cursor, then to x=30 for the 60px progress row.
+        int x = 58 + 4 * (int) Math.round(target);
+        row.append("\ue11c".repeat((122 - x) / 4)).append('\ue122');
         tile(row, 11);
-        int shift = (42 - x - 4) / 4;
+        int shift = (30 - x - 4) / 4;
         row.append((shift < 0 ? "\ue11c" : "\ue124").repeat(Math.abs(shift)));
         for (int i = 0; i < DOTS; i++) tile(row, i < dots() ? 12 : 13);
-        row.append("\ue124".repeat(10)).append('\ue122');
+        row.append("\ue124".repeat(7)).append('\ue122');
         return Component.text(row.toString()).font(Key.key("f8resurs", "balance"));
     }
 }

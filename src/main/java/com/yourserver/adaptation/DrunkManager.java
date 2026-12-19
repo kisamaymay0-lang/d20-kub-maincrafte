@@ -143,19 +143,18 @@ final class DrunkManager implements Listener {
             boolean completed = state.round.tick(keys);
             if (state.round.tone != null) {
                 Sound note = switch (state.round.tone) {
-                    case MISS -> Sound.BLOCK_NOTE_BLOCK_BASS;
                     case WIN -> Sound.BLOCK_NOTE_BLOCK_CHIME;
                     default -> Sound.BLOCK_NOTE_BLOCK_PLING;
                 };
                 player.playSound(player.getLocation(), note, SoundCategory.PLAYERS, .75f,
-                        state.round.tone == GetUp.Tone.MISS ? .6f : state.round.tone == GetUp.Tone.WIN ? 1.8f : .8f + state.round.dots() * .05f);
+                        state.round.tone == GetUp.Tone.WIN ? 1.8f : .8f + state.round.dots() * .05f);
             }
             if (completed) {
                 lie.remove(id);
                 release(player, state);
                 nextFall.put(id, now + 100);
             } else {
-                player.showTitle(net.kyori.adventure.title.Title.title(Component.empty(), state.round.prompt(),
+                player.showTitle(net.kyori.adventure.title.Title.title(state.round.prompt(), Component.empty(),
                         net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(400), java.time.Duration.ZERO)));
             }
         });
