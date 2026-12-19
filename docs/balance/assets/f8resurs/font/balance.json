@@ -1,0 +1,130 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/key_a.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue101"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/key_a_pressed.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue102"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/key_d.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue103"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/key_d_pressed.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue104"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/left.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue105"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/danger.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue106"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/right.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue107"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/safe_left.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue108"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/safe.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue109"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/safe_right.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue10a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/pointer.png",
+      "height": 8,
+      "ascent": 8,
+      "chars": [
+        "\ue10b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/progress_full.png",
+      "height": 3,
+      "ascent": -2,
+      "chars": [
+        "\ue10c"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/balance/progress_empty.png",
+      "height": 3,
+      "ascent": -2,
+      "chars": [
+        "\ue10d"
+      ]
+    },
+    {
+      "type": "space",
+      "advances": {
+        "\ue11f": -1,
+        "\ue122": 2,
+        "\ue11c": -4,
+        "\ue124": 4
+      }
+    }
+  ]
+}
