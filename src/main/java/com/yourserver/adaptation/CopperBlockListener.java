@@ -534,7 +534,7 @@ public class CopperBlockListener implements Listener {
         if (event.getAction() == Action.LEFT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getPlayer().getInventory().getItemInMainHand().getType().isAir()) {
             DiscSession session = discSessions.get(getBlockKey(event.getClickedBlock()));
-            if (session != null && session.playing && session.audio.wear > 0
+            if (session != null && session.playing && !session.forcedEject && session.audio.wear > 0
                     && event.getHand() == EquipmentSlot.HAND
                     && CraftEngineCopper.stageAt(event.getClickedBlock()) >= 3) {
                 Location at = session.loc.clone().add(0.5, 1.1, 0.5);
@@ -1022,7 +1022,7 @@ public class CopperBlockListener implements Listener {
                 // Точный "перемотать на то же место" API Bukkit не умеет,
                 // поэтому запускаем трек с начала и сбрасываем счётчик,
                 // чтобы время цикла совпадало со звуком.
-                if (!session.playing && !session.awaitPowerCycle) {
+                if (!session.playing && !session.awaitPowerCycle && !session.forcedEject) {
                     session.elapsedTicks = 0;
                     session.particleTicks = 0;
                     session.playing = true;
@@ -1050,6 +1050,26 @@ public class CopperBlockListener implements Listener {
                 tickDisc(fresh);
             }
         }.runTaskTimer(plugin, 2L, 2L);
+    }
+
+    private void stageChanged(DiscSession session, int stage) {
+        if (stage <= 0 || session.lastStage == stage) return;
+        int previous = session.lastStage;
+        session.lastStage = stage;
+        if (previous <= 0 || !session.playing || session.forcedEject || !Cassette.isRecorded(session.item)) return;
+        if (session.jamTicks == 0) stopDiscSound(session);
+        session.forcedEject = true;
+        session.fault = CassetteFault.EJECT;
+        session.jamTicks = 16;
+        session.elapsedTicks = 0;
+    }
+
+    private void tickJam(DiscSession session, ItemStack timerItem) {
+        if (session.jamTicks % 4 == 0) {
+            session.loc.getWorld().playSound(session.loc, "minecraft:block.dispenser.fail", SoundCategory.RECORDS, 0.8f, 0.65f);
+        }
+        session.jamTicks -= 2;
+        if (session.jamTicks == 0) failCassette(session, timerItem, session.fault);
     }
 
     private void tickDisc(DiscSession session) {
@@ -1099,6 +1119,13 @@ public class CopperBlockListener implements Listener {
             return;
         }
 
+        // Physical stage changes outrank power loss and cannot be cancelled by a repair.
+        stageChanged(session, CraftEngineCopper.stageAt(block));
+        if (session.forcedEject) {
+            tickJam(session, timerItem);
+            return;
+        }
+
         // Используем косвенное питание: так учитывается и рычаг на блоке,
         // и редстоун-линия, направленная в блок (как у обычного нотного блока).
         if (!hasPower(block)) {
@@ -1122,13 +1149,7 @@ public class CopperBlockListener implements Listener {
         }
 
         if (session.jamTicks > 0) {
-            if (session.jamTicks % 4 == 0) {
-                world.playSound(session.loc, "minecraft:block.dispenser.fail", SoundCategory.RECORDS, 0.8f, 0.65f);
-            }
-            session.jamTicks -= 2;
-            if (session.jamTicks == 0) {
-                failCassette(session, timerItem, session.fault);
-            }
+            tickJam(session, timerItem);
             return;
         }
         if (session.audio.repairTicks > 0 && (session.audio.repairTicks -= 2) <= 0) {
@@ -1265,6 +1286,7 @@ public class CopperBlockListener implements Listener {
     private void startCassetteOrDisc(DiscSession session) {
         session.audio.resetRepair();
         Block block = session.loc.getBlock();
+        session.lastStage = CraftEngineCopper.stageAt(block);
         updateWear(session, block);
         var rng = ThreadLocalRandom.current();
         session.fault = Cassette.isRecorded(session.item) && session.audio.repairTicks == 0
@@ -1891,7 +1913,7 @@ public class CopperBlockListener implements Listener {
 
         restoreTrigger(block);
         DiscSession session = discSessions.get(getBlockKey(block));
-        if (session != null) updateWear(session, block);
+        if (session != null) stageChanged(session, target);
         return true;
     }
 
@@ -2255,7 +2277,8 @@ public class CopperBlockListener implements Listener {
 
     private static class DiscSession {
         final CopperAudio audio = new CopperAudio();
-        int jamTicks, wornSeconds;
+        int jamTicks, wornSeconds, lastStage;
+        boolean forcedEject;
         boolean awaitPowerCycle;
         CassetteFault fault = CassetteFault.NONE;
 

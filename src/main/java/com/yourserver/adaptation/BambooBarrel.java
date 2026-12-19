@@ -477,16 +477,10 @@ public class BambooBarrel implements Listener {
             if (state.brewing) {
                 state.brewingTicks -= 2;
 
-                // Партиклы пара и кипения по верхней плоскости 3x3 структуры бочки
-                for (int i = 0; i < 3; i++) {
-                    double px = (cx - 0.8) + RANDOM.nextDouble() * 2.6;
-                    double pz = (cz - 0.8) + RANDOM.nextDouble() * 2.6;
-                    world.spawnParticle(Particle.SPLASH, px, cy + 1.2, pz, 2, 0.15, 0.1, 0.15, 0.05);
-                }
-                if (RANDOM.nextFloat() < 0.4f) {
-                    double px = (cx - 0.5) + RANDOM.nextDouble() * 2.0;
-                    double pz = (cz - 0.5) + RANDOM.nextDouble() * 2.0;
-                    world.spawnParticle(Particle.BUBBLE_POP, px, cy + 1.4, pz, 1, 0.0, 0.05, 0.0, 0.01);
+                for (int face = 0; face < 5; face++) {
+                    Location point = surface(centerLoc, face);
+                    world.spawnParticle(Particle.SPLASH, point, 1, 0, 0, 0, .025);
+                    if (face == 4) world.spawnParticle(Particle.BUBBLE_POP, point, 2, .05, 0, .05, .02);
                 }
 
                 if (state.brewingTicks <= 0) {
@@ -495,29 +489,41 @@ public class BambooBarrel implements Listener {
                     state.bottlesCount = Math.min(MAX_BOTTLES,
                             state.bottlesCount + BarrelDrinks.current().of(state.drink).bottles());
                     state.ageTicks = 0L;
-                    world.playSound(centerLoc, Sound.BLOCK_BREWING_STAND_BREW, SoundCategory.BLOCKS, 0.8F, 1.2F);
+                    milestone(centerLoc);
                     world.playSound(centerLoc, Sound.BLOCK_CONDUIT_ACTIVATE, SoundCategory.BLOCKS, 0.5F, 1.5F);
                 }
             } else if (state.ready) {
-                // Настаивание: время выдержки тикает
+                long year = Math.max(1L, BarrelDrinks.current().of(state.drink).ticksPerYear());
+                long before = state.ageTicks;
                 state.ageTicks += 2L;
-
-                // Покрывается каплями воды по всей внешней поверхности структуры 3x3
-                for (int i = 0; i < 6; i++) {
-                    double px = (cx - 1.0) + RANDOM.nextDouble() * 3.0;
-                    double pz = (cz - 1.0) + RANDOM.nextDouble() * 3.0;
-                    double py = (cy - 1.0) + RANDOM.nextDouble() * 3.0;
-
-                    if (RANDOM.nextBoolean()) {
-                        // Капли сверху и скатывающиеся вниз
-                        world.spawnParticle(Particle.DRIPPING_WATER, px, cy + 2.02, pz, 1, 0.0, 0.0, 0.0, 0.0);
-                        world.spawnParticle(Particle.FALLING_WATER, px, cy + 1.8, pz, 1, 0.0, 0.0, 0.0, 0.0);
-                    } else {
-                        // Капли по бокам корпуса
-                        world.spawnParticle(Particle.DRIPPING_WATER, px, py, pz, 1, 0.02, 0.02, 0.02, 0.0);
-                    }
+                if (before / year != state.ageTicks / year) milestone(centerLoc);
+                for (int face = 0; face < 5; face++) {
+                    world.spawnParticle(face == 4 ? Particle.DRIPPING_WATER : Particle.FALLING_WATER,
+                            surface(centerLoc, face), 1, 0, 0, 0, 0);
                 }
             }
+        }
+    }
+
+    // Four walls and the lid, just beyond the outer blocks of the 3x3x3 shell.
+    private static Location surface(Location center, int face) {
+        double x = center.getBlockX() + .5, y = center.getBlockY() + .5, z = center.getBlockZ() + .5;
+        double u = RANDOM.nextDouble() * 2.96 - 1.48;
+        double v = RANDOM.nextDouble() * 2.96 - 1.48;
+        double edge = face % 2 == 0 ? 1.53 : -1.53;
+        World world = center.getWorld();
+        return switch (face) {
+            case 0, 1 -> new Location(world, x + edge, y + u, z + v);
+            case 2, 3 -> new Location(world, x + u, y + v, z + edge);
+            default -> new Location(world, x + u, y + 1.53, z + v);
+        };
+    }
+
+    private static void milestone(Location center) {
+        World world = center.getWorld();
+        world.playSound(center, Sound.BLOCK_BREWING_STAND_BREW, SoundCategory.BLOCKS, .8f, 1.2f);
+        for (int i = 0; i < 40; i++) {
+            world.spawnParticle(Particle.HAPPY_VILLAGER, surface(center, i % 5), 1, 0, 0, 0, 0);
         }
     }
 
@@ -709,7 +715,7 @@ public class BambooBarrel implements Listener {
         if (world == null) return;
         Location clickPos = clickedBlock != null ? clickedBlock.getLocation().add(0.5, 0.8, 0.5) : centerLoc.clone().add(0.5, 1.2, 0.5);
         world.spawnParticle(Particle.WAX_OFF, clickPos, 7, 0.25, 0.25, 0.25, 0.05);
-        Location topCenter = centerLoc.clone().add(0.5, 1.5, 0.5);
+        Location topCenter = centerLoc.getBlock().getLocation().add(0.5, 2.05, 0.5);
         world.spawnParticle(Particle.WAX_OFF, topCenter, 5, 0.3, 0.1, 0.3, 0.05);
     }
 
