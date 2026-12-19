@@ -5,6 +5,28 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CopperAudioTest {
+    @Test void scrapingKeepsFilteredAudioUntilNewStageIsReadyAtSamePosition() {
+        var audio = new CopperAudio();
+        var clean = IntStream.range(0, 6).mapToObj(i -> new byte[]{0}).toList();
+        var oxidized = IntStream.range(0, 6).mapToObj(i -> new byte[]{3}).toList();
+        var weathered = IntStream.range(0, 6).mapToObj(i -> new byte[]{2}).toList();
+        var pending = new java.util.concurrent.CompletableFuture<java.util.List<byte[]>>();
+        audio.refresh(3);
+        var stream = audio.playback(clean, oxidized, 3, level -> {
+            assertEquals(2, level);
+            return pending;
+        });
+        assertSame(oxidized.get(0), stream.get(0));
+        audio.refresh(2);
+        assertSame(oxidized.get(1), stream.get(1));
+        pending.complete(weathered);
+        assertSame(weathered.get(2), stream.get(2));
+        audio.refresh(0);
+        assertSame(clean.get(3), stream.get(3));
+        audio.refresh(3);
+        assertSame(oxidized.get(4), stream.get(4));
+    }
+
     @Test void restartEndsRepairAndRestoresFilteredFrames() {
         var audio = new CopperAudio();
         audio.repairTicks = 200;

@@ -34,7 +34,9 @@ def frame(t):
     fill = smooth((t-.65+.6*p)/4.45)
     holes = noise((x+20)/6, (y+10)/5+60)
     disperse = smooth((t-10.9+.85*np.tanh(holes)+.5*p)/2.7)
-    alpha = fill*(1-disperse)*(.815+.08*p)
+    # Opaque cloud cores with soft edges and open pockets between drifting plumes.
+    density = smooth((p+.62)/.88)
+    alpha = fill*(1-disperse)*(.12+.88*density)
     grey = (75+33*p+8*np.sin(n*3)).astype(int)
     # Nonzero alpha keeps every bitmap glyph's advance fixed, even in clear air.
     return np.stack([grey, grey+4, grey+8, np.maximum(1, np.rint(alpha*255))], -1).astype('uint8')

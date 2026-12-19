@@ -2,6 +2,9 @@ package com.yourserver.adaptation;
 
 import java.util.AbstractList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.IntFunction;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Main thread sets wear; the voice sender reads it without accessing Bukkit. */
@@ -37,7 +40,16 @@ final class CopperAudio {
 
     // Keep cassette timing: repeat short slices in place, never extend the song.
     List<byte[]> playback(List<byte[]> clean, List<byte[]> aged, int level) {
+        return playback(clean, aged, level, ignored -> CompletableFuture.completedFuture(null));
+    }
+
+    List<byte[]> playback(List<byte[]> clean, List<byte[]> aged, int level,
+                          IntFunction<CompletableFuture<List<byte[]>>> load) {
+        // Per song, accessed only by its audio sender. Never wait for ffmpeg here.
+        var variants = new HashMap<Integer, CompletableFuture<List<byte[]>>>();
+        variants.put(level, CompletableFuture.completedFuture(aged));
         return new AbstractList<>() {
+            List<byte[]> fallback = aged;
             int start, end, nextFault = -1, slice, previousMode = -1;
             boolean intermittent;
 
@@ -100,7 +112,10 @@ final class CopperAudio {
                         i = start + (i - start) % slice;
                     }
                 }
-                return current == level && i < aged.size() ? aged.get(i) : clean.get(i);
+                var pending = variants.computeIfAbsent(current, load::apply);
+                var ready = pending.getNow(null);
+                if (ready != null) fallback = ready;
+                return i < fallback.size() ? fallback.get(i) : clean.get(i);
             }
         };
     }

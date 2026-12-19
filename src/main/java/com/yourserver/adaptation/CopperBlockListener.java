@@ -1890,6 +1890,8 @@ public class CopperBlockListener implements Listener {
         }
 
         restoreTrigger(block);
+        DiscSession session = discSessions.get(getBlockKey(block));
+        if (session != null) updateWear(session, block);
         return true;
     }
 
