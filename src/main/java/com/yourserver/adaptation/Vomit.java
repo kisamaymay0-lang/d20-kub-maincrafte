@@ -105,9 +105,10 @@ final class Vomit {
     /**
      * Приступ: облако фантомных блоков изо рта и несколько луж вокруг игрока.
      *
-     * @param strong сильная стадия — блоков и луж больше
+     * @param stage стадия определяет размер выброса
      */
-    void burst(Player player, DrunkSettings settings, boolean strong) {
+    void burst(Player player, DrunkSettings settings, DrunkStage stage) {
+        boolean strong = stage.atLeast(DrunkStage.WASTED);
         if (player == null || settings == null) return;
         World world = player.getWorld();
         Location eyes = player.getEyeLocation();
@@ -118,15 +119,21 @@ final class Vomit {
                 .add(0, -0.10, 0);
 
         if (settings.phantomBlocks()) {
-            int count = strong ? 10 : 6;
+            int count = stage.atLeast(DrunkStage.LOST) ? 16 : strong ? 10 : 6;
             for (int i = 0; i < count && phantoms.size() < settings.phantomMax(); i++) {
                 spawnPhantom(world, mouth, forward);
             }
         }
 
         if (settings.puddles()) {
-            int puddleCount = strong ? 4 : 2;
-            for (int i = 0; i < puddleCount; i++) placePuddle(player, settings);
+            int puddleCount = switch (stage) {
+                case RUINED, BLACKOUT -> 16;
+                case COLLAPSING -> 12;
+                case LOST -> 9;
+                case REELING -> 6;
+                default -> strong ? 4 : 2;
+            };
+            for (int i = 0; i < puddleCount; i++) placePuddle(player, settings, i == 0 && strong, i >= 4);
         }
 
         world.playSound(eyes, Sound.ENTITY_PLAYER_BURP, SoundCategory.PLAYERS, 0.9F, 0.7F);
@@ -167,13 +174,14 @@ final class Vomit {
     }
 
     // Trace the actual surface (stairs, slabs, carpets) without replacing player builds.
-    private void placePuddle(Player player, DrunkSettings settings) {
+    private void placePuddle(Player player, DrunkSettings settings, boolean atFeet, boolean scatter) {
         if (puddles.size() >= settings.puddleMax()) return;
         World world = player.getWorld();
         Location feet = player.getLocation();
         double yaw = Math.toRadians(feet.getYaw());
         for (int attempt = 0; attempt < 6; attempt++) {
-            double distance = .45 + random.nextDouble() * 1.6;
+            double distance = atFeet ? 0 : .45 + random.nextDouble() * 1.6;
+            if (scatter) yaw = random.nextDouble() * Math.PI * 2;
             Location from = feet.clone().add(-Math.sin(yaw) * distance + random.nextDouble() - .5,
                     1.1, Math.cos(yaw) * distance + random.nextDouble() - .5);
             if (!world.isChunkLoaded(from.getBlockX() >> 4, from.getBlockZ() >> 4)) continue;

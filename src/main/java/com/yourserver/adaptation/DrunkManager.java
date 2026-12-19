@@ -122,9 +122,38 @@ final class DrunkManager implements Listener {
     private static final class Sway {
         double phase;
         Vector lastStep;
+        double heading;
+        int steps;
     }
 
     private record Lie(int wakeTick, boolean blackout) {}
+    private final Map<UUID, Location> ceilings = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> lastWarning = new ConcurrentHashMap<>();
+
+    // The local client predicts a standing pose in open space. Give only that client
+    // a low ceiling without placing anything in the world or obstructing other players.
+    private void keepProne(Player player) {
+        if (player.getPose() != Pose.SWIMMING || !ceilings.containsKey(player.getUniqueId())) player.setPose(Pose.SWIMMING, true);
+        Location feet = player.getLocation();
+        Location roof = feet.getBlock().getLocation();
+        roof.setY(Math.ceil(feet.getY() + .60));
+        UUID id = player.getUniqueId();
+        Location old = ceilings.get(id);
+        if (!roof.equals(old)) restoreCeiling(player);
+        if (roof.getBlockY() >= player.getWorld().getMaxHeight() || !roof.getBlock().getType().isAir()) return;
+        if (!roof.equals(old) || Bukkit.getCurrentTick() % 20 < 2) {
+            player.sendBlockChange(roof, Material.BARRIER.createBlockData());
+            ceilings.put(id, roof);
+        }
+    }
+
+    private void restoreCeiling(Player player) {
+        Location roof = ceilings.remove(player.getUniqueId());
+        if (roof != null && player.getWorld().equals(roof.getWorld())
+                && player.getWorld().isChunkLoaded(roof.getBlockX() >> 4, roof.getBlockZ() >> 4)) {
+            player.sendBlockChange(roof, roof.getBlock().getBlockData());
+        }
+    }
 
     private DrunkSettings settings = DrunkSettings.defaults();
     private BukkitTask playersTask;
@@ -182,7 +211,7 @@ final class DrunkManager implements Listener {
             case TALKATIVE -> NamedTextColor.YELLOW;
             case SWAYING -> NamedTextColor.GOLD;
             case QUEASY -> NamedTextColor.RED;
-            case WASTED, EDGE, BLACKOUT -> NamedTextColor.DARK_RED;
+            case WASTED, EDGE, REELING, LOST, COLLAPSING, RUINED, BLACKOUT -> NamedTextColor.DARK_RED;
         };
     }
 
@@ -290,6 +319,7 @@ final class DrunkManager implements Listener {
         hold.remove(id);
         sway.remove(id);
         nextFall.remove(id);
+        lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
         Lie state = lie.remove(id);
@@ -318,7 +348,11 @@ final class DrunkManager implements Listener {
             UUID id = player.getUniqueId();
             if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR) continue;
 
-            if (lie.containsKey(id)) continue;
+            Lie resting = lie.get(id);
+            if (resting != null) {
+                if (!resting.blackout) maybePuke(player, stage(player));
+                continue;
+            }
             if (settings.ignoreCreative() && player.getGameMode() == GameMode.CREATIVE) {
                 dropBoons(player, Set.of());
                 continue;
@@ -352,10 +386,10 @@ final class DrunkManager implements Listener {
             applyStage(player, stage);
             applyHangover(player, id);
             if (standing(player) && stage.atLeast(DrunkStage.WASTED) && stage != DrunkStage.BLACKOUT
-                    && !warnings.containsKey(id) && !nextFall.containsKey(id)) {
-                double chance = stage == DrunkStage.EDGE ? .065 : .025;
+                    && !nextFall.containsKey(id)) {
+                double chance = stage.stumbleChance();
                 if (player.isSprinting()) chance *= 2;
-                if (player.isSneaking()) chance *= .15;
+                if (player.isSneaking()) chance *= stage.atLeast(DrunkStage.LOST) ? .7 : .15;
                 if (random.nextDouble() < chance) {
                     startLie(player, 0, false);
                     continue;
@@ -375,9 +409,9 @@ final class DrunkManager implements Listener {
         if (due != null && now - due >= 0) {
             warnings.remove(id);
             DrunkStage stage = stage(player);
-            if (!lie.containsKey(id) && stage.atLeast(DrunkStage.QUEASY) && settings.pukeRate() > 0
+            if ((!lie.containsKey(id) || !lie.get(id).blackout) && stage.atLeast(DrunkStage.QUEASY) && settings.pukeRate() > 0
                     && !player.isInsideVehicle() && !player.isSleeping()) {
-                vomit.burst(player, settings, stage.atLeast(DrunkStage.WASTED));
+                vomit.burst(player, settings, stage);
             }
         }
         Integer deadline = hold.get(id);
@@ -395,7 +429,7 @@ final class DrunkManager implements Listener {
             finishBlackout(player);
             return;
         }
-        if (player.getPose() != Pose.SWIMMING) player.setPose(Pose.SWIMMING, true);
+        keepProne(player);
         if (state.blackout) {
             for (var type : new PotionEffectType[]{PotionEffectType.BLINDNESS, PotionEffectType.DARKNESS}) {
                 if (!player.hasPotionEffect(type)) player.addPotionEffect(new PotionEffect(type,
@@ -433,13 +467,14 @@ final class DrunkManager implements Listener {
         lie.put(id, new Lie(Bukkit.getCurrentTick() + ticks, blackout));
         sway.remove(id);
         player.setVelocity(new Vector());
-        player.setPose(Pose.SWIMMING, true);
+        keepProne(player);
         player.getWorld().playSound(player.getLocation(), Sound.BLOCK_MUD_BREAK, SoundCategory.PLAYERS, .8f, .6f);
         player.getWorld().spawnParticle(Particle.POOF, player.getLocation(), 8, .35, .1, .35, .025);
         if (!blackout) player.sendActionBar(Component.text("Нажмите Shift, чтобы встать"));
     }
 
     private void release(Player player, Lie state) {
+        restoreCeiling(player);
         player.setPose(Pose.STANDING, false);
         if (!state.blackout) player.sendActionBar(Component.empty());
         else for (var type : new PotionEffectType[]{PotionEffectType.BLINDNESS, PotionEffectType.DARKNESS}) {
@@ -466,7 +501,7 @@ final class DrunkManager implements Listener {
         if (state == null || state.blackout) return;
         lie.remove(id);
         release(player, state);
-        nextFall.put(id, Bukkit.getCurrentTick() + 20 * 20);
+        nextFall.put(id, Bukkit.getCurrentTick() + (stage(player).atLeast(DrunkStage.LOST) ? 30 : 120));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -514,7 +549,7 @@ final class DrunkManager implements Listener {
 
         hiccup(player, stage);
         vision(player, stage);
-        if (stage.atLeast(DrunkStage.SWAYING)) heartbeat(player);
+
     }
 
     /**
@@ -597,6 +632,27 @@ final class DrunkManager implements Listener {
             int forward = (input.isForward() ? 1 : 0) - (input.isBackward() ? 1 : 0);
             int side = (input.isRight() ? 1 : 0) - (input.isLeft() ? 1 : 0);
             Sway walk = sway.computeIfAbsent(id, ignored -> new Sway());
+            if (stage.staggerSpeed() > 0 && (stage.atLeast(DrunkStage.REELING) || forward == 0 && side == 0)) {
+                // Short independent steps, with a gradually turning heading and occasional lurches.
+                if (walk.steps-- <= 0) {
+                    walk.heading = random.nextDouble() * Math.PI * 2;
+                    walk.steps = randomBetween(5, 14);
+                }
+                walk.phase += .4;
+                walk.heading += .16 * Math.sin(walk.phase);
+                if (stage.atLeast(DrunkStage.LOST)) {
+                    // Suppress walking input only while grounded. Velocity still moves the player.
+                    player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 5, 6, true, false, false));
+                }
+                double speed = stage.staggerSpeed() * (.95 + .35 * Math.sin(2 * walk.phase));
+                if (player.isSneaking()) speed *= stage.atLeast(DrunkStage.LOST) ? .75 : .3;
+                Vector velocity = player.getVelocity();
+                if (velocity.lengthSquared() > .36) continue;
+                Vector step = new Vector(Math.cos(walk.heading), 0, Math.sin(walk.heading)).multiply(speed);
+                if (!stage.atLeast(DrunkStage.LOST)) step.add(velocity.clone().setY(0).multiply(.45));
+                player.setVelocity(step.setY(velocity.getY()));
+                continue;
+            }
             if (forward == 0 && side == 0) {
                 if (walk.lastStep != null && stage.atLeast(DrunkStage.WASTED) && !player.isSneaking()) {
                     player.setVelocity(walk.lastStep.multiply(.09).setY(player.getVelocity().getY()));
@@ -640,12 +696,6 @@ final class DrunkManager implements Listener {
         }
     }
 
-    private void heartbeat(Player player) {
-        if (random.nextDouble() > 0.5) return;
-        player.getWorld().playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS,
-                SoundCategory.PLAYERS, 0.25F, 0.6F);
-    }
-
     /** «Край»: слепота пульсами и звон в ушах. */
     private void edgePulse(Player player) {
         if (random.nextDouble() < 0.25) {
@@ -678,21 +728,27 @@ final class DrunkManager implements Listener {
         int now = Bukkit.getCurrentTick();
         if (warnings.containsKey(id)) return;
         Integer due = nextPuke.get(id);
-        int min = stage.atLeast(DrunkStage.EDGE) ? 35 : stage == DrunkStage.WASTED ? 60 : 90;
-        int delay = Math.clamp((long) (randomBetween(min, min * 2) / settings.pukeRate()), 30, 86400);
+        int min = stage.nauseaInterval();
+        int delay = Math.clamp((long) (randomBetween(min, min * 2) / settings.pukeRate()), 3, 86400);
         if (due == null && stage != DrunkStage.BLACKOUT) {
             nextPuke.put(id, now + 20 * delay);
             return;
         }
         if (due != null && now - due < 0) return;
         nextPuke.put(id, now + 20 * delay);
+        Integer last = lastWarning.get(id);
+        if (last != null && now - last < 240) {
+            warnings.put(id, now + 20);
+            return;
+        }
+        lastWarning.put(id, now);
         Component line = Component.text("<" + player.getName() + "> " + WARNINGS[random.nextInt(WARNINGS.length)]);
         for (Player viewer : player.getWorld().getPlayers()) {
             if (viewer.canSee(player) && viewer.getLocation().distanceSquared(player.getLocation()) <= 32 * 32) {
                 viewer.sendMessage(line);
             }
         }
-        if (random.nextInt(12) != 0) warnings.put(id, now + 30);
+        if (stage.atLeast(DrunkStage.COLLAPSING) || random.nextInt(12) != 0) warnings.put(id, now + 30);
     }
 
     private int randomBetween(int min, int max) {
@@ -715,20 +771,26 @@ final class DrunkManager implements Listener {
     }
 
     /**
-     * Смена стадии. Игроку про шкалу не сообщаем ничего: только звук, а баффы прошлой
+     * Смена стадии. Игроку про шкалу не сообщаем ничего. Баффы прошлой
      * стадии снимаем сразу, чтобы они не тянулись за игроком вниз по лестнице.
      */
     private void onStageChanged(Player player, DrunkStage from, DrunkStage to) {
         lastStage.put(player.getUniqueId(), to);
         if (from == to) return;
-        if (!to.atLeast(DrunkStage.QUEASY)) warnings.remove(player.getUniqueId());
+        if (!to.atLeast(DrunkStage.QUEASY)) {
+            warnings.remove(player.getUniqueId());
+            nextPuke.remove(player.getUniqueId());
+        }
         if (to == DrunkStage.SOBER) {
             dropBoons(player, Set.of());
             return;
         }
         applyBoons(player, to);
-        player.getWorld().playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING,
-                SoundCategory.PLAYERS, 0.4F, to.atLeast(DrunkStage.QUEASY) ? 0.6F : 1.2F);
+        // Never inherit a mild stage's long wait after drinking more.
+        if (to.ordinal() > from.ordinal() && to.atLeast(DrunkStage.REELING)) {
+            int due = Bukkit.getCurrentTick() + Math.min(10, to.nauseaInterval()) * 10;
+            nextPuke.merge(player.getUniqueId(), due, (old, earlier) -> old - earlier < 0 ? old : earlier);
+        }
     }
 
     // ===== СЛУШАТЕЛИ =====
@@ -808,6 +870,7 @@ final class DrunkManager implements Listener {
         hold.remove(id);
         sway.remove(id);
         nextFall.remove(id);
+        lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
         Lie state = lie.remove(id);
