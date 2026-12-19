@@ -62,13 +62,14 @@ class DrinkMedalsTest {
     }
 
     @Test
-    void поставляемыйФайлЧитаетВсеШестьМедалей() throws Exception {
+    void поставляемыйФайлЧитаетВсеСемьМедалей() throws Exception {
         MedalSettings settings = MedalSettings.load(Path.of("src/main/resources/settings/medals.yml"));
 
-        assertEquals(List.of("bezuprek", "mead", "daquiri", "pirat", "vino-bezuprekALL", "buxlo"),
+        assertEquals(List.of("4oknutyy", "bezuprek", "mead", "daquiri", "pirat", "vino-bezuprekALL", "buxlo"),
                 List.copyOf(settings.drinkMedals().keySet()), "порядок медалей — как в файле");
         assertTrue(settings.problems().isEmpty(), () -> "ошибки файла: " + settings.problems());
 
+        assertEquals("clink", settings.drinkMedals().get("4oknutyy").trigger());
         MedalSettings.DrinkSpec bezuprek = settings.drinkMedals().get("bezuprek");
         assertEquals("flawless-alcohol", bezuprek.trigger());
         assertEquals(ProfileMedal.Metal.GOLD, bezuprek.metal());

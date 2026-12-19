@@ -178,6 +178,8 @@ final class Vomit {
         place(player, settings, atFeet, scatter, null);
     }
 
+    private final java.util.Map<org.bukkit.entity.ItemDisplay, Location> landings = new java.util.HashMap<>();
+
     void food(Player player, DrunkSettings settings, org.bukkit.inventory.ItemStack item) {
         player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_BURP, .9f, .65f);
         place(player, settings, false, false, item);
@@ -212,7 +214,7 @@ final class Vomit {
                     entity.setTransformation(new Transformation(new Vector3f(0,.06f,0),
                             new Quaternionf().rotateX(1.57f), new Vector3f(.45f), new Quaternionf()));
                 });
-                food.teleport(pos);
+                landings.put(food, pos);
                 display = food;
                 world.spawnParticle(Particle.ITEM, player.getEyeLocation(), 12, .13,.1,.13,.06,item);
             } else display = world.spawn(pos, BlockDisplay.class, entity -> {
@@ -253,6 +255,10 @@ final class Vomit {
      */
     void tick() {
         tick += 2;
+        landings.forEach((food, pos) -> {
+            if (food.isValid()) food.teleport(pos);
+        });
+        landings.clear();
 
         Iterator<Phantom> iterator = phantoms.iterator();
         while (iterator.hasNext()) {
@@ -420,6 +426,7 @@ final class Vomit {
 
     /** Убрать всё: плагин выключается или перечитывает настройки. */
     void restoreAll() {
+        landings.clear();
         for (Phantom phantom : phantoms) finish(phantom);
         phantoms.clear();
         for (Puddle puddle : puddles) restore(puddle);

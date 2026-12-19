@@ -15,7 +15,7 @@ final class GetUp {
     private final int[] sequence;
     private int index, previous, time, progress, failures, rest, lastTap = -1;
     private double position, velocity;
-    private boolean lifting;
+    private boolean lifting, ready;
     private String prompt = "";
 
     GetUp(DrunkStage stage, Random random) {
@@ -63,6 +63,11 @@ final class GetUp {
         if (index >= games.size()) return true;
         int pressed = keys & ~previous;
         previous = keys;
+        if (!ready) {
+            ready = keys == 0;
+            prompt = "Отпустите Shift и клавиши движения";
+            return false;
+        }
         if (rest > 0) { rest--; return false; }
         time++;
         boolean shift = (keys & SHIFT) != 0;
@@ -129,6 +134,7 @@ final class GetUp {
             index++;
             reset();
             failures = 0;
+            ready = false;
             rest = 10;
             prompt = "Получилось!";
         }
