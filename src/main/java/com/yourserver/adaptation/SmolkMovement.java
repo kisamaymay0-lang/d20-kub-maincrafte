@@ -74,7 +74,9 @@ final class SmolkMovement implements Listener {
             double distance = Math.hypot(diff.getX(), diff.getZ());
             double up = launch(diff.getY(), distance);
             if (up == 0 || !mob.hasLineOfSight(prey)) return true;
-            var ceiling = mob.getBoundingBox().shift(0, .9, 0);
+            var box = mob.getBoundingBox();
+            var ceiling = new org.bukkit.util.BoundingBox(box.getMinX(), box.getMaxY() + .01, box.getMinZ(),
+                    box.getMaxX(), box.getMaxY() + .9, box.getMaxZ());
             if (mob.getWorld().hasCollisionsIn(ceiling)) return true;
             double forward = Math.min(.57, .18 + distance * .095);
             mob.setVelocity(diff.setY(0).normalize().multiply(forward).setY(up));
