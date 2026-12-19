@@ -75,7 +75,7 @@ final class Vomit {
     }
 
     /** Одна лужа: где стоит, что было до неё и когда убирать. */
-    private record Puddle(World world, int x, int y, int z, BlockData old, long expireTick) {
+    private record Puddle(World world, int x, int y, int z, BlockDisplay display, org.bukkit.entity.Interaction hit, long expireTick) {
     }
 
     /** Блоки, которые бросаем: песок душ, керамика, ил и прочая пакость. */
@@ -91,16 +91,6 @@ final class Vomit {
     };
 
     /** Куда можно ставить лужу: только в пустое место, траву и снег — ничего не ломаем. */
-    private static boolean replaceable(Material material) {
-        return material.isAir()
-                || material == Material.SHORT_GRASS
-                || material == Material.TALL_GRASS
-                || material == Material.FERN
-                || material == Material.LARGE_FERN
-                || material == Material.DEAD_BUSH
-                || material == Material.SNOW;
-    }
-
     private final List<Phantom> phantoms = new ArrayList<>();
     private final List<Puddle> puddles = new ArrayList<>();
     private final Map<String, Integer> puddlesByChunk = new HashMap<>();
@@ -181,55 +171,55 @@ final class Vomit {
         }
     }
 
-    /** Поставить лужу рядом с игроком: только на природный пол и только в пустое место. */
+    // Trace the actual surface (stairs, slabs, carpets) without replacing player builds.
     private void placePuddle(Player player, DrunkSettings settings) {
         if (puddles.size() >= settings.puddleMax()) return;
         World world = player.getWorld();
         Location feet = player.getLocation();
-
+        double yaw = Math.toRadians(feet.getYaw());
         for (int attempt = 0; attempt < 6; attempt++) {
-            int dx = random.nextInt(5) - 2;
-            int dz = random.nextInt(5) - 2;
-            if (dx == 0 && dz == 0) continue;
-
-            Block ground = world.getBlockAt(feet.getBlockX() + dx, feet.getBlockY() - 1, feet.getBlockZ() + dz);
-            Block target = ground.getRelative(BlockFace.UP);
-
-            if (!settings.naturalFloor().contains(ground.getType())) continue;
-            if (!replaceable(target.getType())) continue;
-            if (!world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) continue;
-
-            Material material = settings.puddleMaterials().get(random.nextInt(settings.puddleMaterials().size()));
-            BlockData old = target.getBlockData().clone();
-            try {
-                target.setType(material, false);
-            } catch (RuntimeException ex) {
-                // В настройках оказался не блок (палка, стрела) — просто не пачкаем мир.
-                continue;
-            }
-
-            long expire = tick + Math.max(20, settings.puddleSeconds()) * 20L;
-            puddles.add(new Puddle(world, target.getX(), target.getY(), target.getZ(), old, expire));
-            puddlesByChunk.merge(chunkKey(world, target.getX(), target.getZ()), 1, Integer::sum);
-            world.spawnParticle(Particle.SPLASH, target.getLocation().add(0.5, 0.6, 0.5), 6, 0.2, 0.1, 0.2, 0.02);
+            double distance = .45 + random.nextDouble() * 1.6;
+            Location from = feet.clone().add(-Math.sin(yaw) * distance + random.nextDouble() - .5,
+                    1.1, Math.cos(yaw) * distance + random.nextDouble() - .5);
+            if (!world.isChunkLoaded(from.getBlockX() >> 4, from.getBlockZ() >> 4)) continue;
+            var ray = world.rayTraceBlocks(from, new Vector(0, -1, 0), 3, org.bukkit.FluidCollisionMode.NEVER, false);
+            if (ray == null || ray.getHitBlockFace() != BlockFace.UP) continue;
+            Location pos = ray.getHitPosition().toLocation(world).add(0, .008, 0);
+            if (pos.getBlock().isLiquid() || puddles.stream().anyMatch(existing -> existing.world() == world
+                    && existing.display().getLocation().distanceSquared(pos) < .18)) continue;
+            Material mat = settings.puddleMaterials().get(random.nextInt(settings.puddleMaterials().size()));
+            if (!mat.isBlock() || mat.isAir()) continue;
+            float width = .38f + random.nextFloat() * .27f;
+            BlockDisplay display = world.spawn(pos, BlockDisplay.class, entity -> {
+                entity.setPersistent(false);
+                entity.setBlock(mat.createBlockData());
+                entity.setTransformation(new Transformation(new Vector3f(-width/2, 0, -width/2),
+                        new Quaternionf(), new Vector3f(width, .07f, width), new Quaternionf()));
+            });
+            var hit = world.spawn(pos, org.bukkit.entity.Interaction.class, entity -> {
+                entity.setPersistent(false);
+                entity.setInteractionWidth(width);
+                entity.setInteractionHeight(.14f);
+                entity.setResponsive(true);
+            });
+            puddles.add(new Puddle(world, pos.getBlockX(), pos.getBlockY(), pos.getBlockZ(), display, hit,
+                    tick + settings.puddleSeconds() * 20L));
+            puddlesByChunk.merge(chunkKey(world, pos.getBlockX(), pos.getBlockZ()), 1, Integer::sum);
+            world.spawnParticle(Particle.SPLASH, pos, 6, .2, .1, .2, .02);
             return;
         }
     }
 
-    /**
-     * Забрать лужу из учёта: игрок её сломал. Возвращает прежний блок, чтобы плагин
-     * мог поставить его обратно, — и {@code null}, если по этим координатам лужи нет.
-     */
-    BlockData takePuddle(World world, int x, int y, int z) {
-        Iterator<Puddle> iterator = puddles.iterator();
-        while (iterator.hasNext()) {
-            Puddle puddle = iterator.next();
-            if (puddle.world() != world || puddle.x() != x || puddle.y() != y || puddle.z() != z) continue;
-            iterator.remove();
-            puddlesByChunk.computeIfPresent(chunkKey(world, x, z), (chunk, count) -> count <= 1 ? null : count - 1);
-            return puddle.old();
+    boolean clean(org.bukkit.entity.Entity target) {
+        if (!(target instanceof org.bukkit.entity.Interaction)) return false;
+        for (Iterator<Puddle> it = puddles.iterator(); it.hasNext();) {
+            Puddle puddle = it.next();
+            if (puddle.hit() != target) continue;
+            it.remove();
+            restore(puddle);
+            return true;
         }
-        return null;
+        return false;
     }
 
     /**
@@ -265,7 +255,9 @@ final class Vomit {
             Iterator<Puddle> puddlesIterator = puddles.iterator();
             while (puddlesIterator.hasNext()) {
                 Puddle puddle = puddlesIterator.next();
-                if (puddle.expireTick() > tick) continue;
+                Location pos = puddle.display().getLocation();
+                if (puddle.expireTick() > tick && puddle.display().isValid() && puddle.hit().isValid()
+                        && !pos.getBlock().isLiquid() && !pos.clone().subtract(0, .03, 0).getBlock().getType().isAir()) continue;
                 restore(puddle);
                 puddlesIterator.remove();
             }
@@ -369,10 +361,12 @@ final class Vomit {
         String key = chunkKey(world, puddle.x(), puddle.z());
         puddlesByChunk.computeIfPresent(key, (chunk, count) -> count <= 1 ? null : count - 1);
 
-        if (!world.isChunkLoaded(puddle.x() >> 4, puddle.z() >> 4)) return;
-        Block block = world.getBlockAt(puddle.x(), puddle.y(), puddle.z());
-        block.setBlockData(puddle.old(), false);
-        world.spawnParticle(Particle.SPLASH, block.getLocation().add(0.5, 0.4, 0.5), 5, 0.2, 0.05, 0.2, 0.01);
+        Location pos = puddle.display().getLocation();
+        puddle.display().remove();
+        puddle.hit().remove();
+        if (world.isChunkLoaded(puddle.x() >> 4, puddle.z() >> 4)) {
+            world.spawnParticle(Particle.SPLASH, pos, 5, .2, .05, .2, .01);
+        }
     }
 
     private void finish(Phantom phantom) {

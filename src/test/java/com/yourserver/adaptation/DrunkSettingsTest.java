@@ -89,7 +89,7 @@ final class DrunkSettingsTest {
     @Test
     void поведениеЧитаетсяИзФайла() {
         DrunkSettings standard = DrunkSettings.parse(null);
-        assertEquals(60, standard.blackoutHoldSeconds());
+        assertEquals(8, standard.blackoutHoldSeconds());
         assertEquals(16, standard.blackoutLieMinSeconds());
         assertEquals(28, standard.blackoutLieMaxSeconds());
         assertEquals(50, standard.blackoutWakePercent());

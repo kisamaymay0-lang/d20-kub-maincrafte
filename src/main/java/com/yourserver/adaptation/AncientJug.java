@@ -1783,6 +1783,15 @@ public class AncientJug implements Listener {
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, .6f, 1.1f);
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void jugDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || event.getFinalDamage() <= 0
+                || !isJug(player.getInventory().getHelmet())) return;
+        Location loc = player.getLocation();
+        balances.computeIfAbsent(player.getUniqueId(), ignored ->
+                new JugBalance(loc.getPitch(), loc.getYaw(), player.isOnGround())).hit(event.getFinalDamage());
+    }
+
     private void balanceJug(Player player) {
         UUID id = player.getUniqueId();
         ItemStack helmet = player.getInventory().getHelmet();
@@ -1818,6 +1827,7 @@ public class AncientJug implements Listener {
         dropped.setVelocity(velocity);
         dropped.setPickupDelay(12);
         falling.put(id, new FallingJug(dropped, Bukkit.getCurrentTick()));
+        world.playSound(head, "minecraft:block.decorated_pot.hit", 1.2f, .75f);
         world.spawnParticle(Particle.POOF, head, 7, .18, .08, .18, .025);
     }
 
