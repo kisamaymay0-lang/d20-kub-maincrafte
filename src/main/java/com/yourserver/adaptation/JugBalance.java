@@ -17,14 +17,22 @@ final class JugBalance {
 
     void step(float angle, float heading, double fullness, boolean crouch, boolean sprint,
               boolean onGround, double vertical, double fallDistance) {
+        // A long fall knocks even an empty jug off before landing, regardless of stance.
+        if (!onGround && fallDistance > 4.0) {
+            forward = Math.copySign(1.0, forward == 0 ? angle : forward);
+            return;
+        }
         double weight = (0.75 + 1.25 * fullness) * (crouch ? .45 : sprint ? 1.15 : 1);
         double turn = Math.IEEEremainder(heading - yaw, 360);
-        double incline = Math.max(0, (Math.abs(angle) - 25) / 65.0);
-        double slide = .145 * Math.pow(incline, 2.5);
+        // Slow drift just outside the horizon; steeper angles accelerate past 25 degrees.
+        double degrees = Math.abs(angle);
+        double drift = Math.clamp((degrees - 3) / 22.0, 0.0, 1.0);
+        double incline = Math.max(0, (degrees - 25) / 65.0);
+        double slide = .004 * drift + .141 * Math.pow(incline, 2.5);
         double jolt = 0;
         if (grounded && !onGround && vertical > .2) jolt = .055;
         if (!grounded && onGround) jolt = Math.min(1.25, Math.max(0, fall - 2) * .14);
-        if (incline == 0) forward = recover(forward, .024);
+        if (drift == 0) forward = recover(forward, .024);
         side = recover(side, .018);
         forward += weight * (Math.copySign(slide, angle) + impulse(angle - pitch, 10, .003)
                 + Math.copySign(jolt, Math.abs(forward) > .05 ? forward : angle));

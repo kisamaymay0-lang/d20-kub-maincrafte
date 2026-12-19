@@ -1803,7 +1803,6 @@ public class AncientJug implements Listener {
         if (tilt < 1) {
             if ((before < .6 && tilt >= .6) || (before < .85 && tilt >= .85)) {
                 player.playSound(head, "minecraft:block.decorated_pot.hit", .55f, tilt >= .85 ? 1.4f : 1f);
-                if (bottles(helmet) > 0) player.playSound(head, Sound.ITEM_BOTTLE_EMPTY, .2f, 1.3f);
                 if (tilt >= .85) world.spawnParticle(Particle.POOF, head, 2, .1, .04, .1, .01);
             }
             return;
@@ -1820,7 +1819,6 @@ public class AncientJug implements Listener {
         dropped.setPickupDelay(12);
         falling.put(id, new FallingJug(dropped, Bukkit.getCurrentTick()));
         world.spawnParticle(Particle.POOF, head, 7, .18, .08, .18, .025);
-        world.playSound(head, Sound.ITEM_BOTTLE_FILL, 1f, 1f);
     }
 
     /** Вес кувшина медленно утягивает игрока вниз во время полёта на элитрах. */

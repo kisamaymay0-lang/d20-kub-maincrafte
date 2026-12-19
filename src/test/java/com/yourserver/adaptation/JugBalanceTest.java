@@ -15,7 +15,11 @@ class JugBalanceTest {
     }
 
     @Test void inclineWeightAndCrouch() {
-        assertEquals(1000, untilDrop(20, 1, false));
+        assertEquals(1000, untilDrop(3, 1, false));
+        assertEquals(1000, untilDrop(-3, 1, false));
+        assertTrue(untilDrop(10, 1, false) < 1000);
+        assertTrue(untilDrop(10, 1, false) > untilDrop(20, 1, false));
+        assertTrue(untilDrop(20, 1, false) > untilDrop(50, 1, false));
         assertTrue(untilDrop(50, 0, false) > untilDrop(85, 0, false));
         assertTrue(untilDrop(60, 0, false) > untilDrop(60, 1, false));
         assertTrue(untilDrop(60, 1, true) > untilDrop(60, 1, false));
@@ -33,10 +37,17 @@ class JugBalanceTest {
         assertEquals(0, balance.tilt(), 1e-6);
     }
 
-    @Test void hardLandingCanDislodgeFullJug() {
+    @Test void slowDriftStartsImmediatelyOutsideHorizon() {
+        var balance = new JugBalance(-4, 0, true);
+        balance.step(-4, 0, 0, false, false, true, 0, 0);
+        assertTrue(balance.forward < 0 && balance.forward > -.001);
+    }
+
+    @Test void fallingPastFourBlocksDropsEvenEmptyJugBeforeLanding() {
         var balance = new JugBalance(0, 0, false);
-        balance.step(0, 0, 1, false, false, false, -1, 8);
-        balance.step(0, 0, 1, false, false, true, 0, 0);
+        balance.step(0, 0, 0, true, false, false, -1, 4);
+        assertEquals(0, balance.tilt());
+        balance.step(0, 0, 0, true, false, false, -1, 4.01);
         assertTrue(balance.tilt() >= 1);
     }
 }
