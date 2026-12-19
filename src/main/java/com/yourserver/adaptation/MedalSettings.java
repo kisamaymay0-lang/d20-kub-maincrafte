@@ -43,7 +43,7 @@ final class MedalSettings {
 
     /** Все условия, которые понимает плагин. */
     static final Set<String> TRIGGERS = Set.of(
-            "drink-made", "flawless-alcohol", "all-flawless-wines", "rum-in-ocean", "drunk-max");
+            "drink-made", "flawless-alcohol", "all-flawless-wines", "rum-in-ocean", "drunk-max", "clink");
 
     private final Map<ProfileMedal.Metal, Style> styles;
     private final Map<String, String> messages;
@@ -218,7 +218,7 @@ final class MedalSettings {
         String triggerText = ProfileText.clean(yaml.getString(root + "when", ""));
         // Без when считаем, что медаль — за изготовление напитка с этим же id:
         // так владельцу достаточно дописать блок, не разбираясь в условиях.
-        String trigger = triggerText.isEmpty() ? "drink-made" : normalizeTrigger(triggerText);
+        String trigger = triggerText.isEmpty() ? ("4oknutyy".equals(id) ? "clink" : "drink-made") : normalizeTrigger(triggerText);
         if (!TRIGGERS.contains(trigger)) {
             throw new IllegalArgumentException("неизвестное when «" + triggerText + "». Можно: "
                     + String.join(", ", TRIGGERS.stream().sorted().toList()));
