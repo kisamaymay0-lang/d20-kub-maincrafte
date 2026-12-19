@@ -79,7 +79,7 @@ final class SmolkMovement implements Listener {
             double best = Double.POSITIVE_INFINITY;
             for (Player p : mob.getWorld().getNearbyPlayers(here, 5.5, 16, 5.5)) {
                 if (p.isDead() || (p.getGameMode() != GameMode.SURVIVAL && p.getGameMode() != GameMode.ADVENTURE)
-                        || !mob.canSee(p) || p.isInvisible() || p.getY() - here.getY() < .55) continue;
+                        || p.hasMetadata("vanished") || p.isInvisible() || p.getY() - here.getY() < .55) continue;
                 double range = p.getLocation().distanceSquared(here);
                 if (range < best) { best = range; nearest = p; }
             }
