@@ -1,0 +1,16 @@
+smolk:
+  type: HUSK
+  model: smolk:smolk
+  name: 'Смолк'
+  name-visible: false
+  height: 1.8
+  scale: 1.0
+  turn: 0
+  head-bone: head
+  ai: true
+  silent: true
+  burns: false
+  animations:
+    idle: idle
+    walk: walk
+    run: walk
