@@ -11,7 +11,9 @@ class SmolkMovementTest {
     }
     @Test void leapsOnlyUpToNearbyTargets() {
         assertEquals(0, SmolkMovement.launch(0, 3));
-        assertEquals(0, SmolkMovement.launch(3, 3));
+        assertEquals(.78, SmolkMovement.launch(3, 3));
+        assertEquals(.78, SmolkMovement.launch(12, 0));
+        assertTrue(SmolkMovement.launch(1, .1) > 0);
         assertEquals(0, SmolkMovement.launch(2, 6));
         assertTrue(SmolkMovement.launch(2, 3) > SmolkMovement.launch(1, 3));
     }
