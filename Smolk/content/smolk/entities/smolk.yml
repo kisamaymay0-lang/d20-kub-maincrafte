@@ -6,11 +6,11 @@ smolk:
   height: 2.0
   scale: 1.0
   turn: 0
-  head-bone: head
+  speed: 1.15
   ai: true
   silent: true
   burns: false
   animations:
     idle: idle
     walk: walk
-    run: walk
+    run: run
