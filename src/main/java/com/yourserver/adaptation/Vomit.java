@@ -110,6 +110,7 @@ final class Vomit {
     void burst(Player player, DrunkSettings settings, DrunkStage stage) {
         boolean strong = stage.atLeast(DrunkStage.WASTED);
         if (player == null || settings == null) return;
+        if (caught(player)) return;
         World world = player.getWorld();
         Location eyes = player.getEyeLocation();
         Vector forward = eyes.getDirection().normalize();
@@ -180,9 +181,20 @@ final class Vomit {
 
     private final java.util.Map<org.bukkit.entity.ItemDisplay, Location> landings = new java.util.HashMap<>();
 
+    // Use the first block under the crosshair; never change its contents.
+    private boolean caught(Player player) {
+        Block block = player.getTargetBlockExact(3, org.bukkit.FluidCollisionMode.NEVER);
+        if (block == null || (block.getType() != Material.CAULDRON
+                && block.getType() != Material.WATER_CAULDRON)) return false;
+        Location at = block.getLocation().add(.5, .95, .5);
+        block.getWorld().spawnParticle(Particle.SPLASH, at, 24, .16, .08, .16, .06);
+        block.getWorld().playSound(at, org.bukkit.Sound.ENTITY_GENERIC_SPLASH, .65f, .8f);
+        return true;
+    }
+
     void food(Player player, DrunkSettings settings, org.bukkit.inventory.ItemStack item) {
         player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_BURP, .9f, .65f);
-        place(player, settings, false, false, item);
+        if (!caught(player)) place(player, settings, false, false, item);
     }
 
     private void place(Player player, DrunkSettings settings, boolean atFeet, boolean scatter, org.bukkit.inventory.ItemStack item) {
