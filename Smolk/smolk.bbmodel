@@ -3321,7 +3321,7 @@
    "uuid": "e87dbd18-cca7-4176-a044-59fe661380f3",
    "children": [
     {
-     "name": "ob_body",
+     "name": "body",
      "origin": [
       8,
       12,
@@ -3355,7 +3355,7 @@
         "08dfdbce-4f5d-4e36-924c-7405d8229376",
         "be7bdebb-db9b-42c9-aa75-80b3a2223741",
         {
-         "name": "ob_head",
+         "name": "head",
          "origin": [
           8,
           23,
@@ -3453,7 +3453,7 @@
        "export": true
       },
       {
-       "name": "ob_tail",
+       "name": "tail",
        "origin": [
         8,
         13,
@@ -3468,7 +3468,7 @@
        "children": [
         "89727c0f-6a19-4db1-904d-72a50710815c",
         {
-         "name": "ob_tail_mid",
+         "name": "tail_mid",
          "origin": [
           8,
           14,
@@ -3483,7 +3483,7 @@
          "children": [
           "bfbe4574-82a9-4c22-aeda-046ce8a6113e",
           {
-           "name": "ob_tail_tip",
+           "name": "tail_tip",
            "origin": [
             8,
             16,
@@ -3632,7 +3632,7 @@
    "snapping": 20,
    "animators": {
     "a6d096d9-7583-4268-8ab4-f7ca7e4c2521": {
-     "name": "ob_body",
+     "name": "body",
      "type": "bone",
      "keyframes": [
       {
@@ -3784,7 +3784,7 @@
      ]
     },
     "8e62b5d2-d154-4a7e-89f4-a44a2cca68c1": {
-     "name": "ob_head",
+     "name": "head",
      "type": "bone",
      "keyframes": [
       {
@@ -3936,7 +3936,7 @@
      ]
     },
     "eaedc1ad-ce56-4916-a26c-de2e0f14ecda": {
-     "name": "ob_tail",
+     "name": "tail",
      "type": "bone",
      "keyframes": [
       {
@@ -4012,7 +4012,7 @@
      ]
     },
     "47db294b-8cbb-42d6-be1d-d117d6862384": {
-     "name": "ob_tail_mid",
+     "name": "tail_mid",
      "type": "bone",
      "keyframes": [
       {
@@ -4088,7 +4088,7 @@
      ]
     },
     "38d229e4-6590-430e-9c28-f4e4c5e2730d": {
-     "name": "ob_tail_tip",
+     "name": "tail_tip",
      "type": "bone",
      "keyframes": [
       {
@@ -4630,7 +4630,7 @@
      ]
     },
     "a6d096d9-7583-4268-8ab4-f7ca7e4c2521": {
-     "name": "ob_body",
+     "name": "body",
      "type": "bone",
      "keyframes": [
       {
@@ -4706,7 +4706,7 @@
      ]
     },
     "8e62b5d2-d154-4a7e-89f4-a44a2cca68c1": {
-     "name": "ob_head",
+     "name": "head",
      "type": "bone",
      "keyframes": [
       {
@@ -4782,7 +4782,7 @@
      ]
     },
     "eaedc1ad-ce56-4916-a26c-de2e0f14ecda": {
-     "name": "ob_tail",
+     "name": "tail",
      "type": "bone",
      "keyframes": [
       {
@@ -4858,7 +4858,7 @@
      ]
     },
     "47db294b-8cbb-42d6-be1d-d117d6862384": {
-     "name": "ob_tail_mid",
+     "name": "tail_mid",
      "type": "bone",
      "keyframes": [
       {

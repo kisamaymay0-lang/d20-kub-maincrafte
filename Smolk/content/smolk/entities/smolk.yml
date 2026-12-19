@@ -1,12 +1,12 @@
 smolk:
-  type: HUSK
+  type: ZOGLIN
   model: smolk:smolk
   name: 'Смолк'
   name-visible: false
-  height: 1.8
+  height: 2.0
   scale: 1.0
   turn: 0
-  head-bone: ob_head
+  head-bone: head
   ai: true
   silent: true
   burns: false
