@@ -1,27 +1,26 @@
 package com.yourserver.adaptation;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
+import java.util.*;
+import net.kyori.adventure.text.Component;
+import static net.kyori.adventure.text.format.NamedTextColor.*;
 
-/** One round per fall. The server supplies logical controls once per tick. */
+/** One tick per server tick. Retries never extend the current game's deadline. */
 final class GetUp {
-    enum Game { TIMING, BALANCE, SEQUENCE, RHYTHM, HORIZON, RISE }
+    enum Game { TIMING, BALANCE, SEQUENCE, RHYTHM, RISE }
+    enum Tone { BEAT, COUNT, HIT, MISS, WIN, START }
     static final int W = 1, A = 2, S = 4, D = 8, SHIFT = 16;
     private static final String[] KEYS = {"W", "A", "S", "D", "Shift"};
+    private static final int LIMIT = 600, BEAT = 10, WINDOW = 2, HALF = 20;
     final List<Game> games;
     private final int[] sequence;
-    private int index, previous, time, progress, failures, rest, lastTap = -1;
-    private double position, velocity;
-    private boolean lifting, ready;
-    private String prompt = "";
+    private int lock, index, previous = SHIFT, countdown, elapsed, time, progress, rest, hits;
+    private double position, velocity, target;
+    private boolean lifting, waiting = true, expired, armed;
+    Tone tone;
 
     GetUp(DrunkStage stage, Random random) {
         int count = switch (stage) {
-            case BLACKOUT -> 6;
-            case RUINED -> 5;
+            case BLACKOUT, RUINED -> 5;
             case COLLAPSING -> 4;
             case LOST -> 3;
             case REELING, EDGE -> 2;
@@ -30,114 +29,147 @@ final class GetUp {
         var all = new ArrayList<>(Arrays.asList(Game.values()));
         Collections.shuffle(all, random);
         games = List.copyOf(all.subList(0, count));
-        sequence = new int[3 + count / 2];
+        sequence = new int[7 + count];
         for (int i = 0; i < sequence.length; i++) sequence[i] = random.nextInt(KEYS.length);
-        reset();
     }
 
     private void reset() {
-        progress = time = 0;
+        lock = progress = time = hits = rest = 0;
         lifting = false;
-        lastTap = -1;
-        position = .52;
-        velocity = 0;
+        position = velocity = target = 0;
     }
 
     private void miss() {
-        failures = Math.min(4, failures + 1);
         reset();
         rest = 14;
-        prompt = "Не вышло… Ещё раз!";
+        tone = Tone.MISS;
     }
 
-    private String gauge(double limit) {
-        int cursor = (int) Math.round(position * 10);
-        StringBuilder bar = new StringBuilder();
-        for (int i = -10; i <= 10; i++) bar.append(i == cursor ? '◆' : Math.abs(i) <= limit * 10 ? '▰' : '·');
-        return bar.toString();
+    private int cell() { return (int) Math.round(position * HALF); }
+    private int center() { return (int) Math.round(target * HALF); }
+    private boolean inside() { return Math.abs(cell() - center()) <= 2; }
+
+    private Component gauge() {
+        var bar = Component.text();
+        for (int i = -HALF; i <= HALF; i++) {
+            boolean safe = Math.abs(i - center()) <= 2;
+            bar.append(i == cell() ? Component.text("◆", safe ? GREEN : AQUA)
+                    : Component.text(safe ? "!" : "|", safe ? YELLOW : DARK_GRAY));
+        }
+        return bar.build();
     }
 
-    String prompt() { return (index + 1) + "/" + games.size() + "  " + prompt; }
+    private Component line(String text) { return Component.text(text, AQUA); }
 
-    boolean tick(int keys, float pitch) {
-        if (index >= games.size()) return true;
+    Component prompt() {
+        if (waiting) return Component.text(expired ? "Время вышло!  " : "", RED)
+                .append(Component.text(expired ? "Shift — начать заново" : "Нажмите Shift, чтобы попробовать встать", YELLOW));
+        if (countdown > 0) return Component.text("Следующая игра  •  " + ((countdown + 19) / 20), GOLD);
+        if (!armed) return line("Отпустите клавиши движения и Shift");
+        var header = Component.text((index + 1) + "/" + games.size() + "  ", GRAY);
+        Component body = rest > 0 ? Component.text("Промах! Ещё раз", RED) : switch (games.get(index)) {
+            case TIMING -> line("Shift " + hits + "/3  ").append(gauge());
+            case BALANCE, RISE -> games.get(index) == Game.RISE && !lifting
+                    ? line("Держите Shift  " + progress * 100 / 60 + "%")
+                    : line("A ").append(gauge()).append(line(" D  " + progress * 100 / 60 + "%"));
+            case SEQUENCE -> {
+                var row = Component.text();
+                for (int i = 0; i < sequence.length; i++) {
+                    String key = KEYS[sequence[i]];
+                    row.append(Component.text(i < progress ? "✓ " : i == progress ? "[" + key + "] " : key + " ",
+                            i < progress ? GREEN : i == progress ? YELLOW : GRAY));
+                }
+                yield row.build();
+            }
+            case RHYTHM -> time < 4 * BEAT - WINDOW ? line("Слушайте ритм  •  " + (time / BEAT + 1) + "/4")
+                    : line("Shift в такт  " + hits + "/8  ").append(Component.text(
+                            Math.abs(time - (4 + hits) * BEAT) <= WINDOW ? "◆ ЖМИ" : "◇", YELLOW));
+        };
+        return header.append(body).append(Component.text("  " + ((LIMIT - elapsed + 19) / 20) + "с", elapsed >= 500 ? RED : GOLD));
+    }
+
+    boolean tick(int keys) {
+        tone = null;
         int pressed = keys & ~previous;
         previous = keys;
-        if (!ready) {
-            ready = keys == 0;
-            prompt = "Отпустите Shift и клавиши движения";
+        if (waiting) {
+            if ((pressed & SHIFT) == 0) return false;
+            waiting = expired = armed = false;
+            tone = Tone.START;
+            return false;
+        }
+        if (countdown > 0) {
+            if (--countdown % 20 == 0) tone = countdown == 0 ? Tone.START : Tone.COUNT;
+            return false;
+        }
+        if (++elapsed >= LIMIT) {
+            index = elapsed = 0;
+            waiting = expired = true;
+            reset();
+            tone = Tone.MISS;
+            return false;
+        }
+        if (!armed) {
+            armed = keys == 0;
             return false;
         }
         if (rest > 0) { rest--; return false; }
-        time++;
-        boolean shift = (keys & SHIFT) != 0;
         boolean done = false;
         switch (games.get(index)) {
             case TIMING -> {
-                double target = .3 + failures * .1;
-                position = Math.sin(time * .095 - Math.PI / 2);
-                prompt = "Shift в центре  " + gauge(target);
+                boolean wasInside = time > 0 && inside();
+                target = .62 * Math.sin(time * .052);
+                position = -Math.cos(time * .098);
+                if (lock > 0) { lock--; break; }
                 if ((pressed & SHIFT) != 0) {
-                    if (Math.abs(position) <= target) done = true;
-                    else miss();
+                    if (!inside() && !wasInside) { miss(); return false; }
+                    tone = Tone.HIT;
+                    done = ++hits == 3;
+                    // Force a new pass rather than three taps on one crossing.
+                    if (!done) lock = 6;
                 }
             }
             case BALANCE, RISE -> {
                 if (games.get(index) == Game.RISE && !lifting) {
-                    progress = shift ? progress + 1 : 0;
-                    prompt = "Зажмите Shift: " + progress * 5 + "%";
-                    if (progress >= 20) { lifting = true; progress = time = 0; }
+                    progress = (keys & SHIFT) != 0 ? progress + 1 : 0;
+                    if (progress > 0 && progress % 20 == 0) tone = Tone.HIT;
+                    if (progress == 60) { lifting = true; progress = time = 0; }
                     break;
                 }
+                target = .54 * Math.sin(time * .048);
                 int direction = ((keys & D) != 0 ? 1 : 0) - ((keys & A) != 0 ? 1 : 0);
-                velocity = .79 * velocity + direction * .014 + .0035 * Math.sin(time * .16);
+                velocity = .8 * velocity + direction * .026 + .005 * Math.sin(time * .16);
                 position += velocity;
-                double target = .32 + failures * .04;
-                int goal = lifting ? 24 : 32;
-                progress = Math.clamp(progress + (Math.abs(position) <= target ? 1 : -1), 0, goal);
-                prompt = "A « " + gauge(target) + " » D  " + progress * 100 / goal + "%";
-                if (Math.abs(position) > 1) miss();
-                else done = progress == goal;
+                if (Math.abs(position) > 1) { miss(); return false; }
+                if (inside()) {
+                    if (++progress % 15 == 0) tone = Tone.HIT;
+                } else if (time % 3 == 0 && progress > 0) progress--;
+                done = progress >= 60;
             }
             case SEQUENCE -> {
                 if (pressed != 0) {
-                    if (pressed != (1 << sequence[progress])) { miss(); break; }
-                    if (++progress == sequence.length) { done = true; break; }
+                    if (pressed != (1 << sequence[progress])) { miss(); return false; }
+                    tone = Tone.HIT;
+                    done = ++progress == sequence.length;
                 }
-                StringBuilder text = new StringBuilder("По очереди: ");
-                for (int i = 0; i < sequence.length; i++) {
-                    String key = KEYS[sequence[i]];
-                    text.append(i < progress ? "✓" : i == progress ? "[" + key + "]" : key).append(' ');
-                }
-                prompt = text.toString();
             }
             case RHYTHM -> {
-                int tolerance = 4 + failures;
-                if ((pressed & SHIFT) != 0) {
-                    if (lastTap >= 0 && Math.abs(time - lastTap - 12) > tolerance) { miss(); break; }
-                    lastTap = time;
-                    done = ++progress == 4;
+                if (time % BEAT == 0) tone = Tone.BEAT;
+                int delta = time - (4 + hits) * BEAT;
+                if (delta > WINDOW || ((pressed & SHIFT) != 0 && delta < -WINDOW)) {
+                    miss();
+                    return false;
                 }
-                if (lastTap >= 0 && time - lastTap > 12 + tolerance) { miss(); break; }
-                prompt = "Ритм Shift  " + progress + "/4  " + (lastTap < 0 || time - lastTap >= 12 - tolerance ? "НАЖМИ" : "жди…");
-            }
-            case HORIZON -> {
-                double target = 5 * Math.sin(time * .08);
-                boolean aligned = Math.abs(pitch - target) <= 8 + 2 * failures;
-                progress = aligned && shift ? progress + 1 : Math.max(0, progress - 2);
-                prompt = "Зажмите Shift · " + (aligned ? "Держите горизонт" : pitch > target ? "Взгляд выше ↑" : "Взгляд ниже ↓")
-                        + "  " + progress * 100 / 30 + "%";
-                done = progress >= 30;
+                if ((pressed & SHIFT) != 0) done = ++hits == 8;
             }
         }
-        if (done) {
-            index++;
-            reset();
-            failures = 0;
-            ready = false;
-            rest = 10;
-            prompt = "Получилось!";
-        }
-        return index == games.size();
+        time++;
+        if (!done) return false;
+        tone = Tone.WIN;
+        reset();
+        elapsed = 0;
+        armed = false;
+        countdown = 60;
+        return ++index == games.size();
     }
 }

@@ -141,12 +141,24 @@ final class DrunkManager implements Listener {
             int keys = (input.isForward() ? GetUp.W : 0) | (input.isBackward() ? GetUp.S : 0)
                     | (input.isLeft() ? GetUp.A : 0) | (input.isRight() ? GetUp.D : 0)
                     | (input.isSneak() ? GetUp.SHIFT : 0);
-            if (state.round.tick(keys, player.getLocation().getPitch())) {
+            boolean completed = state.round.tick(keys);
+            if (state.round.tone != null) {
+                Sound note = switch (state.round.tone) {
+                    case BEAT, COUNT -> Sound.BLOCK_NOTE_BLOCK_HARP;
+                    case MISS -> Sound.BLOCK_NOTE_BLOCK_BASS;
+                    case WIN -> Sound.BLOCK_NOTE_BLOCK_CHIME;
+                    default -> Sound.BLOCK_NOTE_BLOCK_PLING;
+                };
+                player.playSound(player.getLocation(), note, SoundCategory.PLAYERS, .75f,
+                        state.round.tone == GetUp.Tone.MISS ? .6f : state.round.tone == GetUp.Tone.WIN ? 1.6f : 1f);
+            }
+            if (completed) {
                 lie.remove(id);
                 release(player, state);
                 nextFall.put(id, now + (stage(player).atLeast(DrunkStage.LOST) ? 30 : 120));
-            } else if ((now - state.wakeTick) % 2 == 0) {
-                player.sendActionBar(Component.text(state.round.prompt(), NamedTextColor.YELLOW));
+            } else {
+                player.showTitle(net.kyori.adventure.title.Title.title(Component.empty(), state.round.prompt(),
+                        net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(400), java.time.Duration.ZERO)));
             }
         });
     }
@@ -501,6 +513,7 @@ final class DrunkManager implements Listener {
     }
 
     private void release(Player player, Lie state) {
+        if (!state.blackout) player.clearTitle();
         restoreCeiling(player);
         player.setPose(Pose.STANDING, false);
         if (!state.blackout) player.sendActionBar(Component.empty());
