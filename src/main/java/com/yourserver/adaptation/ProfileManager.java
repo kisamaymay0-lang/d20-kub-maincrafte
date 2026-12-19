@@ -480,6 +480,10 @@ public final class ProfileManager implements Listener, CommandExecutor, TabCompl
         awardDrinkMedals(player, "предел опьянения", spec -> "drunk-max".equals(spec.trigger()));
     }
 
+    void clinked(Player player) {
+        awardDrinkMedals(player, "тост", spec -> "clink".equals(spec.trigger()));
+    }
+
     private void awardDrinkMedals(Player player, String reason, java.util.function.Predicate<MedalSettings.DrinkSpec> test) {
         try {
             ProfileData data = profile(player);

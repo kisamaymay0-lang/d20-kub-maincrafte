@@ -71,7 +71,7 @@ final class Vomit {
     }
 
     /** Одна лужа: позиция, визуальная часть, область клика и срок жизни. */
-    private record Puddle(World world, int x, int y, int z, BlockDisplay display, org.bukkit.entity.Interaction hit, long expireTick) {
+    private record Puddle(World world, int x, int y, int z, org.bukkit.entity.Display display, org.bukkit.entity.Interaction hit, long expireTick) {
     }
 
     /** Блоки, которые бросаем: песок душ, керамика, ил и прочая пакость. */
@@ -175,6 +175,15 @@ final class Vomit {
 
     // Trace the actual surface (stairs, slabs, carpets) without replacing player builds.
     private void placePuddle(Player player, DrunkSettings settings, boolean atFeet, boolean scatter) {
+        place(player, settings, atFeet, scatter, null);
+    }
+
+    void food(Player player, DrunkSettings settings, org.bukkit.inventory.ItemStack item) {
+        player.getWorld().playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_BURP, .9f, .65f);
+        place(player, settings, false, false, item);
+    }
+
+    private void place(Player player, DrunkSettings settings, boolean atFeet, boolean scatter, org.bukkit.inventory.ItemStack item) {
         if (puddles.size() >= settings.puddleMax()) return;
         World world = player.getWorld();
         Location feet = player.getLocation();
@@ -193,7 +202,20 @@ final class Vomit {
             Material mat = settings.puddleMaterials().get(random.nextInt(settings.puddleMaterials().size()));
             if (!mat.isBlock() || mat.isAir()) continue;
             float width = .38f + random.nextFloat() * .27f;
-            BlockDisplay display = world.spawn(pos, BlockDisplay.class, entity -> {
+            org.bukkit.entity.Display display;
+            if (item != null) {
+                var food = world.spawn(player.getEyeLocation(), org.bukkit.entity.ItemDisplay.class, entity -> {
+                    entity.setPersistent(false);
+                    entity.setItemStack(item);
+                    entity.setTeleportDuration(8);
+                    entity.setRotation(0, 0);
+                    entity.setTransformation(new Transformation(new Vector3f(0,.06f,0),
+                            new Quaternionf().rotateX(1.57f), new Vector3f(.45f), new Quaternionf()));
+                });
+                food.teleport(pos);
+                display = food;
+                world.spawnParticle(Particle.ITEM, player.getEyeLocation(), 12, .13,.1,.13,.06,item);
+            } else display = world.spawn(pos, BlockDisplay.class, entity -> {
                 entity.setPersistent(false);
                 entity.setBlock(mat.createBlockData());
                 entity.setTransformation(new Transformation(new Vector3f(-width/2, 0, -width/2),

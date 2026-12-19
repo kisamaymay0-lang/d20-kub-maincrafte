@@ -126,7 +126,30 @@ final class DrunkManager implements Listener {
         int steps;
     }
 
-    private record Lie(int wakeTick, boolean blackout) {}
+    private record Lie(int wakeTick, boolean blackout, GetUp round) {}
+    private final Map<UUID, Integer> toastTicks = new ConcurrentHashMap<>();
+    private final Set<BukkitTask> meals = new HashSet<>();
+    private BukkitTask recoveryTask;
+
+    private void tickRecovery() {
+        int now = Bukkit.getCurrentTick();
+        lie.forEach((id, state) -> {
+            if (state.blackout || now - state.wakeTick < 0) return;
+            Player player = Bukkit.getPlayer(id);
+            if (player == null || player.isDead()) return;
+            var input = player.getCurrentInput();
+            int keys = (input.isForward() ? GetUp.W : 0) | (input.isBackward() ? GetUp.S : 0)
+                    | (input.isLeft() ? GetUp.A : 0) | (input.isRight() ? GetUp.D : 0)
+                    | (input.isSneak() ? GetUp.SHIFT : 0);
+            if (state.round.tick(keys, player.getLocation().getPitch())) {
+                lie.remove(id);
+                release(player, state);
+                nextFall.put(id, now + (stage(player).atLeast(DrunkStage.LOST) ? 30 : 120));
+            } else if ((now - state.wakeTick) % 2 == 0) {
+                player.sendActionBar(Component.text(state.round.prompt(), NamedTextColor.YELLOW));
+            }
+        });
+    }
     private final Map<UUID, Location> ceilings = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> lastWarning = new ConcurrentHashMap<>();
 
@@ -220,6 +243,7 @@ final class DrunkManager implements Listener {
     /** Запустить тики: раз в секунду — игроки, каждые два тика — фантомные блоки. */
     void start() {
         if (playersTask != null) return;
+        recoveryTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickRecovery, 1L, 1L);
         playersTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickPlayers, 20L, 20L);
         pukeTask = Bukkit.getScheduler().runTaskTimer(plugin, vomit::tick, 2L, 2L);
         // Покачивание считаем каждые два тика: так оно плавное, а не рывками.
@@ -229,6 +253,9 @@ final class DrunkManager implements Listener {
 
     /** Остановить всё: убрать лужи и сохранить показатели. */
     void stop() {
+        if (recoveryTask != null) recoveryTask.cancel();
+        meals.forEach(BukkitTask::cancel);
+        meals.clear();
         if (playersTask != null) playersTask.cancel();
         if (pukeTask != null) pukeTask.cancel();
         if (swayTask != null) swayTask.cancel();
@@ -424,8 +451,8 @@ final class DrunkManager implements Listener {
         Lie state = lie.get(id);
         if (state == null) return;
         if (state.blackout && now - state.wakeTick >= 0) {
-            lie.remove(id);
-            release(player, state);
+            // Wake up mentally, not physically: keep the crawl pose and its client ceiling.
+            lie.put(id, new Lie(now, false, new GetUp(DrunkStage.BLACKOUT, random)));
             finishBlackout(player);
             return;
         }
@@ -435,8 +462,7 @@ final class DrunkManager implements Listener {
                 if (!player.hasPotionEffect(type)) player.addPotionEffect(new PotionEffect(type,
                         Math.max(1, state.wakeTick - now), 0, false, false, false));
             }
-        } else if (now % 20 < 2) {
-            player.sendActionBar(Component.text("Нажмите Shift, чтобы встать", NamedTextColor.GRAY));
+
         }
     }
 
@@ -464,13 +490,14 @@ final class DrunkManager implements Listener {
     private void startLie(Player player, int ticks, boolean blackout) {
         UUID id = player.getUniqueId();
         if (lie.containsKey(id)) return;
-        lie.put(id, new Lie(Bukkit.getCurrentTick() + ticks, blackout));
+        lie.put(id, new Lie(Bukkit.getCurrentTick() + (blackout ? ticks : 40), blackout,
+                blackout ? null : new GetUp(stage(player), random)));
         sway.remove(id);
         player.setVelocity(new Vector());
         keepProne(player);
         player.getWorld().playSound(player.getLocation(), Sound.BLOCK_MUD_BREAK, SoundCategory.PLAYERS, .8f, .6f);
         player.getWorld().spawnParticle(Particle.POOF, player.getLocation(), 8, .35, .1, .35, .025);
-        if (!blackout) player.sendActionBar(Component.text("Нажмите Shift, чтобы встать"));
+        player.sendActionBar(Component.empty());
     }
 
     private void release(Player player, Lie state) {
@@ -490,18 +517,6 @@ final class DrunkManager implements Listener {
     public void preventBed(org.bukkit.event.player.PlayerBedEnterEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         if (lie.containsKey(id) || hold.containsKey(id)) event.setCancelled(true);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void standUp(org.bukkit.event.player.PlayerToggleSneakEvent event) {
-        if (!event.isSneaking()) return;
-        Player player = event.getPlayer();
-        UUID id = player.getUniqueId();
-        Lie state = lie.get(id);
-        if (state == null || state.blackout) return;
-        lie.remove(id);
-        release(player, state);
-        nextFall.put(id, Bukkit.getCurrentTick() + (stage(player).atLeast(DrunkStage.LOST) ? 30 : 120));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -793,6 +808,69 @@ final class DrunkManager implements Listener {
         }
     }
 
+    private boolean alcohol(ItemStack item) {
+        if (BambooBarrel.isBarrelDrink(item)) return unitsOf(item) > 0;
+        return Shaker.isDrink(item) && DrinkRecipes.current().alcoholOf(Shaker.getDrinkType(item)) > 0;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void toast(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        if (!(event.getRightClicked() instanceof Player other)) return;
+        Player player = event.getPlayer();
+        if (player == other || player.isDead() || other.isDead() || player.getGameMode() == GameMode.SPECTATOR
+                || other.getGameMode() == GameMode.SPECTATOR || player.getLocation().distanceSquared(other.getLocation()) > 16
+                || !alcohol(player.getInventory().getItem(event.getHand()))) return;
+        boolean main = alcohol(other.getInventory().getItemInMainHand());
+        if (!main && !alcohol(other.getInventory().getItemInOffHand())) return;
+        event.setCancelled(true);
+        int now = Bukkit.getCurrentTick();
+        if (now - toastTicks.getOrDefault(player.getUniqueId(), now - 30) < 30
+                || now - toastTicks.getOrDefault(other.getUniqueId(), now - 30) < 30) return;
+        toastTicks.put(player.getUniqueId(), now);
+        toastTicks.put(other.getUniqueId(), now);
+        player.swingHand(event.getHand());
+        other.swingHand(main ? org.bukkit.inventory.EquipmentSlot.HAND : org.bukkit.inventory.EquipmentSlot.OFF_HAND);
+        Location at = player.getEyeLocation().add(other.getEyeLocation()).multiply(.5).subtract(0, .35, 0);
+        at.getWorld().playSound(at, Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 1f, 1.6f);
+        at.getWorld().spawnParticle(Particle.END_ROD, at, 6, .12, .08, .12, .025);
+        ProfileManager profiles = plugin.profileManager();
+        if (profiles != null) {
+            profiles.clinked(player);
+            profiles.clinked(other);
+        }
+    }
+
+    private static boolean meal(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        var consumable = item.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
+        return item.hasData(io.papermc.paper.datacomponent.DataComponentTypes.FOOD) && consumable != null
+                && consumable.animation() == io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.EAT;
+    }
+
+    // Start the ordinary use animation without changing hunger or permanently editing the stack.
+    @EventHandler(priority = EventPriority.HIGH)
+    public void fullMeal(org.bukkit.event.player.PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (!event.getAction().isRightClick() || event.getHand() == null || player.getFoodLevel() < 20
+                || points(player.getUniqueId()) <= 0 || !meal(event.getItem()) || player.isHandRaised()
+                || player.hasCooldown(event.getItem()) || event.useItemInHand() == org.bukkit.event.Event.Result.DENY
+                || player.getGameMode() == GameMode.SPECTATOR) return;
+        if (event.getClickedBlock() != null && event.getClickedBlock().getType().isInteractable() && !player.isSneaking()) return;
+        player.startUsingItem(event.getHand());
+    }
+
+    private void queueMeal(Player player, ItemStack item) {
+        ItemStack visual = item.clone();
+        visual.setAmount(1);
+        var task = new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+            meals.removeIf(t -> t.getTaskId() == getTaskId());
+            if (player.isOnline() && !player.isDead()) vomit.food(player, settings, visual);
+            }
+        };
+        meals.add(task.runTaskLater(plugin, 160L));
+    }
+
     // ===== СЛУШАТЕЛИ =====
 
     /**
@@ -833,6 +911,7 @@ final class DrunkManager implements Listener {
             add(player, -settings.waterUnits());
             return;
         }
+        if (meal(item) && points(player.getUniqueId()) > 0) queueMeal(player, item);
         if (item.getType().isEdible()) {
             add(player, -settings.foodUnits());
         }
@@ -863,6 +942,7 @@ final class DrunkManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        toastTicks.remove(id);
         decayProgress.remove(id);
         lastStage.remove(id);
         hangover.remove(id);

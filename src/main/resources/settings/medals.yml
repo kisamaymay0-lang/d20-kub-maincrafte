@@ -82,6 +82,13 @@ sandwiches:
 # Пустые title и reasons отключают выдачу: медаль можно заготовить и заполнить позже.
 # Ошибка в одной медали не отменяет остальные — напишем её в консоль при загрузке.
 napitki:
+  4oknutyy:
+    when: clink
+    metal: silver
+    title: 'Чокнутые'
+    reasons:
+    - 'Получите любой алкоголь.'
+    - 'Чокнетесь напитками с игроком.'
   bezuprek:
     when: flawless-alcohol
     metal: gold
