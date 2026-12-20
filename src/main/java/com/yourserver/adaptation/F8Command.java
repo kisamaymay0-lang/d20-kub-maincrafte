@@ -1096,9 +1096,9 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     // ===== ОПЬЯНЕНИЕ =====
 
     /**
-     * {@code /f8 drunk minigame} — показать поле «встать»;
-     * {@code /f8 drunk minigame <клеток> <секунд>} — задать ширину зелёной зоны и
-     * сколько секунд нужно держать ползунок (0 — как у стадии).
+     * {@code /f8 drunk minigame <клеток> <секунд>} — сразу запустить поле «встать»
+     * с этими параметрами; {@code /f8 drunk minigame [ник] <клеток> <секунд} — то же
+     * для другого игрока. Без чисел показывает то, что стоит в настройках для падений.
      */
     private boolean minigame(CommandSender sender, DrunkManager manager, String[] args) {
         if (!sender.hasPermission("f8.admin")) {
@@ -1106,15 +1106,30 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return true;
         }
         if (args.length < 4) {
-            sender.sendMessage("§7Зелёная зона: §f" + manager.minigameZone() + " §7клеток, держать: §f"
-                    + (manager.minigameSeconds() == 0 ? "по стадии" : manager.minigameSeconds() + " с"));
-            sender.sendMessage("§7Использование: /f8 drunk minigame <клеток 2..25> <секунд 0..300>");
+            sender.sendMessage("§7По умолчанию после падения: зона §f" + manager.minigameZone()
+                    + " §7клеток, держать §f"
+                    + (manager.minigameSeconds() == 0 ? "как у стадии" : manager.minigameSeconds() + " с"));
+            sender.sendMessage("§7Запуск: /f8 drunk minigame [ник] <клеток 2..25> <секунд 0..300>");
+            return true;
+        }
+        boolean named = args.length >= 5;
+        Player target;
+        if (named) {
+            target = Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage("§cИгрок " + args[2] + " не в сети.");
+                return true;
+            }
+        } else if (sender instanceof Player self) {
+            target = self;
+        } else {
+            sender.sendMessage("§cИз консоли нужен ник: /f8 drunk minigame <ник> <клеток> <секунд>");
             return true;
         }
         int zone, seconds;
         try {
-            zone = Integer.parseInt(args[2]);
-            seconds = Integer.parseInt(args[3]);
+            zone = Integer.parseInt(args[named ? 3 : 2]);
+            seconds = Integer.parseInt(args[named ? 4 : 3]);
         } catch (NumberFormatException error) {
             sender.sendMessage("§cНужны два числа: клетки и секунды.");
             return true;
@@ -1123,11 +1138,13 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             sender.sendMessage("§cКлеток — от 2 до 25, секунд — от 0 до 300.");
             return true;
         }
-        manager.applyMinigame(zone, seconds);
-        sender.sendMessage("§aПоле «встать»: зона §f" + zone + " §aклеток, держать §f"
-                + (seconds == 0 ? "как у стадии" : seconds + " с"));
-        sender.sendMessage("§7Чтобы сохранить после перезапуска: settings/drunk.yml → "
-                + "minigame-zone: " + zone + ", minigame-seconds: " + seconds);
+        if (!manager.startMinigame(target, zone, seconds)) {
+            sender.sendMessage("§c" + target.getName() + " сейчас не может: без сознания или уже поднимается.");
+            return true;
+        }
+        sender.sendMessage("§aПоле «встать» запущено для §f" + target.getName() + "§a: зона §f" + zone
+                + " §aклеток, держать §f" + (seconds == 0 ? "как у стадии" : seconds + " с"));
+        sender.sendMessage("§7Shift начинает попытку. Настройки падений это не меняет.");
         return true;
     }
 
