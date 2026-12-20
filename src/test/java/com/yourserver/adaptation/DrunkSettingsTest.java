@@ -182,6 +182,29 @@ final class DrunkSettingsTest {
     }
 
     @Test
+    void полеВставанияКакРаньше() {
+        DrunkSettings defaults = DrunkSettings.parse(null);
+        assertEquals(5, defaults.minigameZone(), "прежняя зона: 2 клетки в каждую сторону от центра");
+        assertEquals(0, defaults.minigameSeconds(), "0 — держать как задано стадией, как до команды");
+
+        DrunkSettings custom = DrunkSettings.parse(section("""
+                  drunk:
+                    minigame-zone: 2
+                    minigame-seconds: 4
+                """));
+        assertEquals(2, custom.minigameZone());
+        assertEquals(4, custom.minigameSeconds());
+
+        DrunkSettings broken = DrunkSettings.parse(section("""
+                  drunk:
+                    minigame-zone: 0
+                    minigame-seconds: -5
+                """));
+        assertEquals(2, broken.minigameZone(), "уже двух клеток зоны не бывает");
+        assertEquals(0, broken.minigameSeconds(), "отрицательное время — как у стадии");
+    }
+
+    @Test
     void материалПоИмени() {
         assertEquals(Material.MUD, DrunkSettings.material("mud"));
         assertEquals(Material.SOUL_SAND, DrunkSettings.material(" minecraft:Soul_Sand "));

@@ -114,6 +114,8 @@ final class DrunkManager implements Listener {
     private final Path storePath;
 
     private final Map<UUID, Integer> nextFall = new ConcurrentHashMap<>();
+    /** Когда заканчивается поле «встать», запущенное командой: иначе игрок остался бы лежать. */
+    private final Map<UUID, Integer> minigameDeadline = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> nextPuke = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> warnings = new ConcurrentHashMap<>();
     private static final String[] WARNINGS = {"ой-оййй…", "мннн-еее нехорошо…", "ща… погодите…",
@@ -151,6 +153,7 @@ final class DrunkManager implements Listener {
             }
             if (completed) {
                 lie.remove(id);
+                minigameDeadline.remove(id);
                 release(player, state);
                 nextFall.put(id, now + 100);
             } else {
@@ -305,11 +308,27 @@ final class DrunkManager implements Listener {
     }
 
     /**
-     * Применить новые размеры поля «встать» без перезапуска.
-     * В файл ничего не пишется: комментарии в settings/drunk.yml дороже удобства.
+     * Запустить поле «встать» прямо сейчас, не трогая настройки: игрок ложится,
+     * дальше Shift и ползунок. Настройки {@code minigame-*} остаются для обычных падений.
+     *
+     * @return false, если игрок уже без сознания или поле нельзя начать
      */
-    void applyMinigame(int zone, int seconds) {
-        settings = settings.withMinigame(Math.clamp(zone, 2, 25), Math.clamp(seconds, 0, 300));
+    boolean startMinigame(Player player, int zone, int seconds) {
+        UUID id = player.getUniqueId();
+        if (hold.containsKey(id)) return false;
+        Lie current = lie.get(id);
+        if (current != null && current.blackout) return false;
+        if (current != null) release(player, lie.remove(id));
+        decayProgress.remove(id);
+        int now = Bukkit.getCurrentTick();
+        int end = now + 20 * 120;
+        lie.put(id, new Lie(end, false, new GetUp(stage(player), random, zone, seconds)));
+        minigameDeadline.put(id, end);
+        sway.remove(id);
+        player.setVelocity(new Vector());
+        keepProne(player);
+        player.sendActionBar(Component.empty());
+        return true;
     }
 
     /** Размер шкалы из настроек — для команд и подсказок. */
@@ -376,6 +395,7 @@ final class DrunkManager implements Listener {
         lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
+        minigameDeadline.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
             release(player, state);
@@ -481,6 +501,14 @@ final class DrunkManager implements Listener {
             // Wake up mentally, not physically: keep the crawl pose and its client ceiling.
             lie.put(id, new Lie(now, false, new GetUp(DrunkStage.BLACKOUT, random, settings.minigameZone(), settings.minigameSeconds())));
             finishBlackout(player);
+            return;
+        }
+        Integer fieldEnd = minigameDeadline.get(id);
+        if (fieldEnd != null && now - fieldEnd >= 0) {
+            minigameDeadline.remove(id);
+            Lie expired = lie.remove(id);
+            if (expired != null) release(player, expired);
+            player.sendActionBar(Component.text("Поле закрылось — встал", NamedTextColor.GRAY));
             return;
         }
         keepProne(player);
@@ -981,6 +1009,7 @@ final class DrunkManager implements Listener {
         lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
+        minigameDeadline.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
             release(event.getPlayer(), state);

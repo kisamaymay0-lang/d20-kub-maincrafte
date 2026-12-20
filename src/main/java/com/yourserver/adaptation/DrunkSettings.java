@@ -75,14 +75,6 @@ record DrunkSettings(int scale,
                 0);
     }
 
-    /** Копия настроек с другими размерами поля «встать». */
-    DrunkSettings withMinigame(int zone, int seconds) {
-        return new DrunkSettings(scale, decayTicks, hangover, slurredChat, wobble, phantomBlocks, puddles,
-                puddleSeconds, puddleMax, puddleMaterials, naturalFloor, ignoreCreative, pukeRate, phantomMax,
-                blackoutHoldSeconds, blackoutLieMinSeconds, blackoutLieMaxSeconds, blackoutWakePercent,
-                hangoverSeconds, foodUnits, milkUnits, waterUnits, zone, seconds);
-    }
-
     /**
      * Разобрать раздел {@code drunk}. Чего нет — берётся из значений по умолчанию,
      * поэтому файл можно оставить почти пустым.
