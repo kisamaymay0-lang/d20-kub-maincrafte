@@ -50,6 +50,8 @@ class GetUpTest {
         var quick = new GetUp(DrunkStage.WASTED, new Random(1), 21, 1);
         var slow = new GetUp(DrunkStage.WASTED, new Random(1), 21, 20);
         boolean quickWon = false, slowWon = false;
+        quick.tick(0);
+        slow.tick(0);
         quick.tick(GetUp.SHIFT);
         slow.tick(GetUp.SHIFT);
         for (int i = 0; i < 21; i++) {
