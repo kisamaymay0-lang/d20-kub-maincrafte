@@ -1096,6 +1096,42 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     // ===== ОПЬЯНЕНИЕ =====
 
     /**
+     * {@code /f8 drunk minigame} — показать поле «встать»;
+     * {@code /f8 drunk minigame <клеток> <секунд>} — задать ширину зелёной зоны и
+     * сколько секунд нужно держать ползунок (0 — как у стадии).
+     */
+    private boolean minigame(CommandSender sender, DrunkManager manager, String[] args) {
+        if (!sender.hasPermission("f8.admin")) {
+            sender.sendMessage("§cНедостаточно прав.");
+            return true;
+        }
+        if (args.length < 4) {
+            sender.sendMessage("§7Зелёная зона: §f" + manager.minigameZone() + " §7клеток, держать: §f"
+                    + (manager.minigameSeconds() == 0 ? "по стадии" : manager.minigameSeconds() + " с"));
+            sender.sendMessage("§7Использование: /f8 drunk minigame <клеток 2..25> <секунд 0..300>");
+            return true;
+        }
+        int zone, seconds;
+        try {
+            zone = Integer.parseInt(args[2]);
+            seconds = Integer.parseInt(args[3]);
+        } catch (NumberFormatException error) {
+            sender.sendMessage("§cНужны два числа: клетки и секунды.");
+            return true;
+        }
+        if (zone < 2 || zone > 25 || seconds < 0 || seconds > 300) {
+            sender.sendMessage("§cКлеток — от 2 до 25, секунд — от 0 до 300.");
+            return true;
+        }
+        manager.applyMinigame(zone, seconds);
+        sender.sendMessage("§aПоле «встать»: зона §f" + zone + " §aклеток, держать §f"
+                + (seconds == 0 ? "как у стадии" : seconds + " с"));
+        sender.sendMessage("§7Чтобы сохранить после перезапуска: settings/drunk.yml → "
+                + "minigame-zone: " + zone + ", minigame-seconds: " + seconds);
+        return true;
+    }
+
+    /**
      * {@code /f8 drunk} — своё состояние; {@code /f8 drunk <ник>} — чужое;
      * {@code /f8 drunk <ник|me> <число|clear>} — выставить (только админ).
      */
@@ -1104,6 +1140,10 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         if (manager == null) {
             sender.sendMessage("§cОпьянение ещё не загружено.");
             return true;
+        }
+
+        if (args.length >= 2 && args[1].equalsIgnoreCase("minigame")) {
+            return minigame(sender, manager, args);
         }
 
         if (args.length == 1) {
@@ -1199,7 +1239,11 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             return suggest(List.of("1", "2"), args[1]);
         }
         if (head.equals("drunk")) {
-            return suggest(List.of("<ник>", "me", "clear"), args[1]);
+            if (args.length == 2) return suggest(List.of("<ник>", "me", "clear", "minigame"), args[1]);
+            if (args[1].equalsIgnoreCase("minigame")) {
+                return args.length == 3 ? List.of("5") : args.length == 4 ? List.of("0") : List.of();
+            }
+            return List.of();
         }
         if (head.equals("pets") && args.length == 2) {
             return suggest(List.of("kill"), args[1]);

@@ -17,6 +17,34 @@ class ResinTest {
         assertEquals(org.bukkit.Material.BONE_MEAL, ResinLoot.damaged(org.bukkit.Material.BONE));
     }
 
+    @Test void everyLookHasModel() throws Exception {
+        var config = YamlConfiguration.loadConfiguration(
+                Path.of("docs/resin/engine/configuration/blocks/resin.yml").toFile());
+        var blocks = config.getConfigurationSection("blocks");
+        assertNotNull(blocks);
+        assertEquals(9 * Resin.LOOKS, blocks.getKeys(false).size());
+        var assets = Path.of("docs/resin/pack/assets/f8resurs/models/");
+        for (String id : blocks.getKeys(false)) {
+            String path = blocks.getString(id + ".state.model.path");
+            assertNotNull(path, id);
+            assertEquals("solid", blocks.getString(id + ".state.auto_state"), id);
+            assertTrue(java.nio.file.Files.exists(
+                    assets.resolve(path.substring("f8resurs:".length()) + ".json")), path);
+        }
+    }
+
+    @Test void looksAndAxes() {
+        for (String stage : List.of("", "_hidden", "_with_loot")) {
+            for (String axis : List.of("", "_x", "_z")) {
+                for (int look = 0; look < Resin.LOOKS; look++) {
+                    String id = "f8resurs:dried_resin_block" + stage + axis + (look == 0 ? "" : "_l" + look);
+                    assertEquals("dried_resin_block" + stage, Resin.variant(id), id);
+                }
+            }
+        }
+        assertEquals(8, Resin.LOOKS);
+    }
+
     @Test void chickenJockeyChance() throws Exception {
         var config = new YamlConfiguration();
         config.load("src/main/resources/settings/resin-loot.yml");
