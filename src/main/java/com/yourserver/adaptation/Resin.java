@@ -21,8 +21,6 @@ final class Resin implements Listener {
     private static final String BASE = "dried_resin_block";
     private static final String HIDDEN = BASE + "_hidden";
     private static final String FULL = BASE + "_with_loot";
-    /** Сколько внешних видов у блока: зеркало и четыре поворота. */
-    static final int LOOKS = 8;
     private final AdaptationPlugin plugin;
     private final Random random = new Random();
     private final NamespacedKey itemKey, owner, counter, silk;
@@ -123,8 +121,7 @@ final class Resin implements Listener {
             case NORTH, SOUTH -> "_z";
             default -> "";
         };
-        int look = random.nextInt(LOOKS);
-        String key = "f8resurs:" + id + axis + (look == 0 ? "" : "_l" + look);
+        String key = "f8resurs:" + id + axis;
         if (!e.canBuild() || !CraftEngineSupport.registered(key) || !CraftEngineSupport.place(b, key)) {
             e.setCancelled(true);
             e.getPlayer().sendMessage("§cНе удалось установить " + key + ". Проверьте пак CraftEngine.");
@@ -143,6 +140,7 @@ final class Resin implements Listener {
 
     static String variant(String id) {
         if (id == null || !id.startsWith("f8resurs:" + BASE)) return null;
+        // _l0.._l7 — следы прежнего случайного вида: такие блоки считаем обычными.
         String name = id.substring("f8resurs:".length())
                 .replaceFirst("_l[0-7]$", "").replaceFirst("_[xz]$", "");
         return BASE.equals(name) || HIDDEN.equals(name) || FULL.equals(name) ? name : null;
