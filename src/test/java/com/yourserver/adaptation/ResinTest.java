@@ -17,6 +17,21 @@ class ResinTest {
         assertEquals(org.bukkit.Material.BONE_MEAL, ResinLoot.damaged(org.bukkit.Material.BONE));
     }
 
+    @Test void chickenJockeyChance() throws Exception {
+        var config = new YamlConfiguration();
+        config.load("src/main/resources/settings/resin-loot.yml");
+        int total = 0, jockey = 0;
+        for (String row : config.getStringList("resin.pools.mobs.entries")) {
+            String[] parts = row.trim().split("\\s+");
+            int weight = Integer.parseInt(parts[1]);
+            total += weight;
+            if (parts[0].equals("JOCKEY")) jockey = weight;
+        }
+        assertEquals(200, total);
+        assertEquals(8, jockey * 100 / total);
+        assertEquals(28, config.getInt("resin.pools.mobs.weight"));
+    }
+
     @Test void medals() throws Exception {
         var config = MedalSettings.load(Path.of("src/main/resources/settings/medals.yml"));
         for (String id : List.of("capsule","junk","doors","surprise","python","invasive","luck","eight","barbarian")) {
