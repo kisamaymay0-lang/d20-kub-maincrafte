@@ -165,10 +165,30 @@ final class Resin implements Listener {
         if (!CraftEngineSupport.registered(exposed) || !CraftEngineSupport.place(b, exposed)) return;
         dust(b, Sound.BLOCK_DEEPSLATE_BREAK);
         player.sendBlockChange(b.getLocation(), b.getBlockData());
-        if (player.getGameMode() == GameMode.SURVIVAL) {
-            var inventory = player.getInventory();
-            inventory.setItem(hand, inventory.getItem(hand).damage(1, player));
+        if (player.getGameMode() == GameMode.SURVIVAL) wear(player, hand);
+    }
+
+    /** Wears the chisel down by one use, breaking it out loud instead of silently vanishing. */
+    private void wear(Player player, EquipmentSlot hand) {
+        var inventory = player.getInventory();
+        ItemStack tool = inventory.getItem(hand);
+        if (tool == null || tool.getType().isAir()) return;
+        var meta = tool.getItemMeta();
+        if (!(meta instanceof org.bukkit.inventory.meta.Damageable wear)) {
+            inventory.setItem(hand, tool.damage(1, player));
+            return;
         }
+        int max = wear.getMaxDamage();
+        int damage = wear.getDamage();
+        if (max <= 0 || damage + 1 < max) {
+            inventory.setItem(hand, tool.damage(1, player));
+            return;
+        }
+        var at = player.getEyeLocation().add(player.getLocation().getDirection().multiply(.45)).subtract(0, .25, 0);
+        player.getWorld().playSound(at, Sound.ENTITY_ITEM_BREAK, 1f, .9f);
+        player.getWorld().spawnParticle(Particle.ITEM, at, 14, .16, .16, .16, .04, tool);
+        inventory.setItem(hand, null);
+        player.sendActionBar(Component.text("Стамеска сломалась").decoration(TextDecoration.ITALIC, false));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -181,6 +201,7 @@ final class Resin implements Listener {
         String id = CraftEngineSupport.idAt(b);
         if (!HIDDEN.equals(variant(id))) return;
         event.setCancelled(true);
+        player.swingHand(event.getHand());
         reveal(b, id, player, event.getHand());
     }
 

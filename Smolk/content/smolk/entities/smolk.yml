@@ -16,3 +16,7 @@ smolk:
     idle: idle
     walk: walk
     run: run
+    spawn: spawn
+    attack: attack
+    hurt: hurt
+    death: death
