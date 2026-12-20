@@ -61,4 +61,13 @@ class GetUpTest {
         assertTrue(quickWon, "секунда набирается за 21 тик");
         assertFalse(slowWon, "двадцать секунд за 21 тик не набираются");
     }
+    @Test void startedOnlyAfterShiftPress() {
+        var round = new GetUp(DrunkStage.BLACKOUT, new Random(1), 5, 2);
+        assertFalse(round.started(), "до Shift раунд ещё не идёт");
+        round.tick(GetUp.SHIFT);
+        assertFalse(round.started(), "Shift уже зажат с прошлого раза");
+        round.tick(0);
+        round.tick(GetUp.SHIFT);
+        assertTrue(round.started(), "свежее нажатие начинает попытку");
+    }
 }

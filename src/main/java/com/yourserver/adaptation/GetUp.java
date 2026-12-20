@@ -50,6 +50,9 @@ final class GetUp {
 
     int dots() { return (int) (progress * DOTS / goal); }
 
+    /** Идёт ли попытка: до первого Shift подсказка другая. */
+    boolean started() { return active; }
+
     boolean tick(int input) {
         tone = null;
         boolean start = (input & SHIFT) != 0 && (keys & SHIFT) == 0;
