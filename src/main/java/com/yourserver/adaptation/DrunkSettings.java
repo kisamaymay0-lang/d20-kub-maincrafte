@@ -38,7 +38,9 @@ record DrunkSettings(int scale,
                      int hangoverSeconds,
                      int foodUnits,
                      int milkUnits,
-                     int waterUnits) {
+                     int waterUnits,
+                     int minigameZone,
+                     int minigameSeconds) {
 
     /** Что стоит, если файла нет или в нём ничего не написано. */
     static DrunkSettings defaults() {
@@ -68,7 +70,17 @@ record DrunkSettings(int scale,
                 60,
                 1,
                 1,
-                3);
+                3,
+                5,
+                0);
+    }
+
+    /** Копия настроек с другими размерами поля «встать». */
+    DrunkSettings withMinigame(int zone, int seconds) {
+        return new DrunkSettings(scale, decayTicks, hangover, slurredChat, wobble, phantomBlocks, puddles,
+                puddleSeconds, puddleMax, puddleMaterials, naturalFloor, ignoreCreative, pukeRate, phantomMax,
+                blackoutHoldSeconds, blackoutLieMinSeconds, blackoutLieMaxSeconds, blackoutWakePercent,
+                hangoverSeconds, foodUnits, milkUnits, waterUnits, zone, seconds);
     }
 
     /**
@@ -118,7 +130,9 @@ record DrunkSettings(int scale,
                 (int) clamp(section.getInt("hangover-seconds", base.hangoverSeconds()), 1, 3600),
                 (int) clamp(section.getInt("food-units", base.foodUnits()), 0, 50),
                 (int) clamp(section.getInt("milk-units", base.milkUnits()), 0, 50),
-                (int) clamp(section.getInt("water-units", base.waterUnits()), 0, 50));
+                (int) clamp(section.getInt("water-units", base.waterUnits()), 0, 50),
+                (int) clamp(section.getInt("minigame-zone", base.minigameZone()), 2, 25),
+                (int) clamp(section.getInt("minigame-seconds", base.minigameSeconds()), 0, 300));
     }
 
     /**

@@ -34,4 +34,29 @@ class GetUpTest {
         }
         assertTrue(light.dots() > heavy.dots());
     }
+    @Test void zoneWidthAndSeconds() {
+        var narrow = new GetUp(DrunkStage.BLACKOUT, new Random(1), 2, 0);
+        var wide = new GetUp(DrunkStage.BLACKOUT, new Random(1), 25, 0);
+        for (var round : new GetUp[]{narrow, wide}) {
+            round.tick(0);
+            round.tick(GetUp.SHIFT);
+        }
+        for (int i = 0; i < 300; i++) {
+            narrow.tick(0);
+            wide.tick(0);
+        }
+        assertTrue(wide.dots() >= narrow.dots(), "широкая зона ловится не реже узкой");
+
+        var quick = new GetUp(DrunkStage.WASTED, new Random(1), 21, 1);
+        var slow = new GetUp(DrunkStage.WASTED, new Random(1), 21, 20);
+        boolean quickWon = false, slowWon = false;
+        quick.tick(GetUp.SHIFT);
+        slow.tick(GetUp.SHIFT);
+        for (int i = 0; i < 21; i++) {
+            quickWon |= quick.tick(0);
+            slowWon |= slow.tick(0);
+        }
+        assertTrue(quickWon, "секунда набирается за 21 тик");
+        assertFalse(slowWon, "двадцать секунд за 21 тик не набираются");
+    }
 }

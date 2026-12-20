@@ -9,7 +9,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 final class GetUp {
     enum Tone { HIT, WIN, START }
     static final int A = 2, D = 8, SHIFT = 16;
-    private static final int RADIUS = 12, HALF_ZONE = 2, DOTS = 15;
+    private static final int RADIUS = 12, DOTS = 15;
+    /** Ширина зелёной зоны в клетках и её края: {@code low..high} от курсора. */
+    private final int low, high;
     private final int goal;
     private final Random random;
     private final double phase;
@@ -21,7 +23,18 @@ final class GetUp {
     Tone tone;
 
     GetUp(DrunkStage stage, Random random) {
-        goal = switch (stage) {
+        this(stage, random, 5, 0);
+    }
+
+    /**
+     * @param zone    сколько клеток зелёной зоны, минимум 2 (только края)
+     * @param seconds сколько секунд нужно держать ползунок, 0 — как у стадии
+     */
+    GetUp(DrunkStage stage, Random random, int zone, int seconds) {
+        int cells = Math.clamp(zone, 2, RADIUS * 2 + 1);
+        low = -(cells / 2);
+        high = low + cells - 1;
+        int stageGoal = switch (stage) {
             case BLACKOUT -> 100;
             case RUINED -> 80;
             case COLLAPSING -> 60;
@@ -30,6 +43,7 @@ final class GetUp {
             case EDGE -> 30;
             default -> 20;
         };
+        goal = seconds > 0 ? Math.clamp(seconds, 1, 300) * 20 : stageGoal;
         this.random = random;
         phase = random.nextDouble() * Math.PI * 2;
     }
@@ -59,7 +73,7 @@ final class GetUp {
         velocity = Math.clamp(velocity * (.87 + .07 * fatigue) + thrust * (1 + .25 * fatigue)
                 + drift * (.008 + .024 * fatigue), -1.1, 1.1);
         position += velocity;
-        int limit = RADIUS - HALF_ZONE - 1; // leave both decorative caps intact
+        int limit = Math.max(0, RADIUS - Math.max(-low, high) - 1); // leave both decorative caps intact
         if (Math.abs(position) > limit) {
             position = Math.copySign(limit, position);
             velocity *= -.43;
@@ -70,7 +84,8 @@ final class GetUp {
         }
         target += Math.clamp((destination - target) * .13, -.43, .43);
         int before = dots();
-        if (Math.abs(Math.round(position) - Math.round(target)) <= HALF_ZONE) {
+        int offset = (int) Math.round(position) - (int) Math.round(target);
+        if (offset >= low && offset <= high) {
             progress++;
         } else {
             progress = Math.max(0, progress - goal * .0025);
@@ -96,8 +111,8 @@ final class GetUp {
         int center = (int) Math.round(position);
         for (int i = -RADIUS; i <= RADIUS; i++) {
             int offset = i - center;
-            tile(row, i == -RADIUS ? 5 : i == RADIUS ? 7 : offset == -HALF_ZONE ? 8
-                    : offset == HALF_ZONE ? 10 : Math.abs(offset) < HALF_ZONE ? 9 : 6);
+            tile(row, i == -RADIUS ? 5 : i == RADIUS ? 7 : offset < low || offset > high ? 6
+                    : offset == low ? 8 : offset == high ? 10 : 9);
         }
         row.append('\ue122');
         tile(row, (keys & D) == 0 ? 3 : 4);

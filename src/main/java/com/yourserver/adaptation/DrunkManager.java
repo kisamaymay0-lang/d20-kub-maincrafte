@@ -294,6 +294,24 @@ final class DrunkManager implements Listener {
         return value == null ? 0 : value;
     }
 
+    /** Ширина зелёной зоны «встать» в клетках. */
+    int minigameZone() {
+        return settings.minigameZone();
+    }
+
+    /** Сколько секунд нужно держать ползунок, 0 — как у стадии. */
+    int minigameSeconds() {
+        return settings.minigameSeconds();
+    }
+
+    /**
+     * Применить новые размеры поля «встать» без перезапуска.
+     * В файл ничего не пишется: комментарии в settings/drunk.yml дороже удобства.
+     */
+    void applyMinigame(int zone, int seconds) {
+        settings = settings.withMinigame(Math.clamp(zone, 2, 25), Math.clamp(seconds, 0, 300));
+    }
+
     /** Размер шкалы из настроек — для команд и подсказок. */
     int scale() {
         return settings.scale();
@@ -461,7 +479,7 @@ final class DrunkManager implements Listener {
         if (state == null) return;
         if (state.blackout && now - state.wakeTick >= 0) {
             // Wake up mentally, not physically: keep the crawl pose and its client ceiling.
-            lie.put(id, new Lie(now, false, new GetUp(DrunkStage.BLACKOUT, random)));
+            lie.put(id, new Lie(now, false, new GetUp(DrunkStage.BLACKOUT, random, settings.minigameZone(), settings.minigameSeconds())));
             finishBlackout(player);
             return;
         }
@@ -500,7 +518,7 @@ final class DrunkManager implements Listener {
         UUID id = player.getUniqueId();
         if (lie.containsKey(id)) return;
         lie.put(id, new Lie(Bukkit.getCurrentTick() + (blackout ? ticks : 40), blackout,
-                blackout ? null : new GetUp(stage(player), random)));
+                blackout ? null : new GetUp(stage(player), random, settings.minigameZone(), settings.minigameSeconds())));
         sway.remove(id);
         player.setVelocity(new Vector());
         keepProne(player);

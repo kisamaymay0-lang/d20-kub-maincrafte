@@ -1,9 +1,165 @@
+# Девять базовых блоков и по восемь внешних видов на каждый: вид выбирает плагин
+# при установке, поэтому в мире блоки не повторяются. Ноль — базовый id.
 blocks:
   f8resurs:dried_resin_block:
     state:
       auto_state: solid
       model:
         path: "f8resurs:block/dried_resin_block"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r270"
     settings:
       hardness: 3.0
       resistance: 6.0
@@ -43,6 +199,160 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_x_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
   f8resurs:dried_resin_block_z:
     state:
       auto_state: solid
@@ -65,11 +375,11 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
-  f8resurs:dried_resin_block_with_loot:
+  f8resurs:dried_resin_block_z_l1:
     state:
       auto_state: solid
       model:
-        path: "f8resurs:block/dried_resin_block_with_loot"
+        path: "f8resurs:block/dried_resin_block_z_mirror"
     settings:
       hardness: 3.0
       resistance: 6.0
@@ -87,11 +397,11 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
-  f8resurs:dried_resin_block_with_loot_x:
+  f8resurs:dried_resin_block_z_l2:
     state:
       auto_state: solid
       model:
-        path: "f8resurs:block/dried_resin_block_with_loot_x"
+        path: "f8resurs:block/dried_resin_block_z_r90"
     settings:
       hardness: 3.0
       resistance: 6.0
@@ -109,11 +419,99 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
-  f8resurs:dried_resin_block_with_loot_z:
+  f8resurs:dried_resin_block_z_l3:
     state:
       auto_state: solid
       model:
-        path: "f8resurs:block/dried_resin_block_with_loot_z"
+        path: "f8resurs:block/dried_resin_block_z_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_z_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_z_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_z_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_z_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror_r270"
     settings:
       hardness: 3.0
       resistance: 6.0
@@ -153,6 +551,160 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
   f8resurs:dried_resin_block_hidden_x:
     state:
       auto_state: solid
@@ -175,11 +727,847 @@ blocks:
         place: minecraft:block.deepslate.place
         hit: minecraft:block.deepslate.hit
         fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_x_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_x_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
   f8resurs:dried_resin_block_hidden_z:
     state:
       auto_state: solid
       model:
         path: "f8resurs:block/dried_resin_block_z"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_hidden_z_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_z_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_x_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_x_mirror_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l1:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_mirror"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l2:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l3:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_mirror_r90"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l4:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l5:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_mirror_r180"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l6:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_r270"
+    settings:
+      hardness: 3.0
+      resistance: 6.0
+      replaceable: false
+      is_suffocating: true
+      is_view_blocking: true
+      is_redstone_conductor: true
+      can_occlude: true
+      propagate_skylight: false
+      tags:
+        - minecraft:mineable/pickaxe
+      sounds:
+        break: minecraft:block.deepslate.break
+        step: minecraft:block.deepslate.step
+        place: minecraft:block.deepslate.place
+        hit: minecraft:block.deepslate.hit
+        fall: minecraft:block.deepslate.fall
+  f8resurs:dried_resin_block_with_loot_z_l7:
+    state:
+      auto_state: solid
+      model:
+        path: "f8resurs:block/dried_resin_block_with_loot_z_mirror_r270"
     settings:
       hardness: 3.0
       resistance: 6.0
