@@ -267,7 +267,7 @@ final class Resin implements Listener {
         var roll = loot.roll(random, luck, b.getY(), careful);
         int bonus = loot.bonus(random);
         if (bonus > 0) b.getWorld().dropItemNaturally(at, new ItemStack(Material.RESIN_CLUMP, bonus));
-        dust(b, Sound.ENTITY_SNOWBALL_THROW);
+        dust(b, Sound.BLOCK_DISPENSER_DISPENSE);
         Set<String> awards = new HashSet<>();
         awards.add("capsule");
         if (roll.creature() == null) {

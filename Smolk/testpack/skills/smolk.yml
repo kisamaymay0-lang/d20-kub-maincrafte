@@ -1,0 +1,20 @@
+# Методики, которым нужно несколько шагов.
+# delay — в тиках, 20 тиков = 1 секунда.
+
+# Ложится, спит и встаёт. Запускается таймером, когда рядом никого нет.
+SmolkRest:
+  Cooldown: 30
+  Skills:
+  - animate{a=lie_down} @self
+  - delay 22
+  - animate{a=sleep} @self
+  - delay 90
+  - animate{a=wake_up} @self
+
+# Прыжок на добычу: поза из клипа jump, толчок даёт leap.
+SmolkPounce:
+  Cooldown: 8
+  Skills:
+  - animate{a=jump} @self
+  - delay 4
+  - leap{velocity=110} @target
