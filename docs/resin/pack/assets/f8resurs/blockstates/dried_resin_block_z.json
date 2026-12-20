@@ -1,0 +1,38 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "f8resurs:block/dried_resin_block_z",
+        "y": 0
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z_mirror",
+        "y": 0
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z",
+        "y": 90
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z_mirror",
+        "y": 90
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z",
+        "y": 180
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z_mirror",
+        "y": 180
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z",
+        "y": 270
+      },
+      {
+        "model": "f8resurs:block/dried_resin_block_z_mirror",
+        "y": 270
+      }
+    ]
+  }
+}
