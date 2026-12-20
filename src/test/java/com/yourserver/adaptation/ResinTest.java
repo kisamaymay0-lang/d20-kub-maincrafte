@@ -17,12 +17,23 @@ class ResinTest {
         assertEquals(org.bukkit.Material.BONE_MEAL, ResinLoot.damaged(org.bukkit.Material.BONE));
     }
 
-    @Test void everyLookHasModel() throws Exception {
+    @Test void oldLookIdsStillResolve() {
+        for (String stage : List.of("", "_hidden", "_with_loot")) {
+            for (String axis : List.of("", "_x", "_z")) {
+                for (int look = 1; look < 8; look++) {
+                    String id = "f8resurs:dried_resin_block" + stage + axis + "_l" + look;
+                    assertEquals("dried_resin_block" + stage, Resin.variant(id), id);
+                }
+            }
+        }
+    }
+
+    @Test void threeKindsAndThreeAxes() throws Exception {
         var config = YamlConfiguration.loadConfiguration(
                 Path.of("docs/resin/engine/configuration/blocks/resin.yml").toFile());
         var blocks = config.getConfigurationSection("blocks");
         assertNotNull(blocks);
-        assertEquals(9 * Resin.LOOKS, blocks.getKeys(false).size());
+        assertEquals(9, blocks.getKeys(false).size());
         var assets = Path.of("docs/resin/pack/assets/f8resurs/models/");
         for (String id : blocks.getKeys(false)) {
             String path = blocks.getString(id + ".state.model.path");
@@ -31,18 +42,6 @@ class ResinTest {
             assertTrue(java.nio.file.Files.exists(
                     assets.resolve(path.substring("f8resurs:".length()) + ".json")), path);
         }
-    }
-
-    @Test void looksAndAxes() {
-        for (String stage : List.of("", "_hidden", "_with_loot")) {
-            for (String axis : List.of("", "_x", "_z")) {
-                for (int look = 0; look < Resin.LOOKS; look++) {
-                    String id = "f8resurs:dried_resin_block" + stage + axis + (look == 0 ? "" : "_l" + look);
-                    assertEquals("dried_resin_block" + stage, Resin.variant(id), id);
-                }
-            }
-        }
-        assertEquals(8, Resin.LOOKS);
     }
 
     @Test void chickenJockeyChance() throws Exception {
