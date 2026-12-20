@@ -347,6 +347,24 @@ final class DrunkManager implements Listener {
         return settings.minigameSeconds();
     }
 
+    /**
+     * Тестовое поле «встать» для админа: раунд тикает поверх обычной игры, игрок
+     * стоит и ходит как обычно — поза, движение и настройки не трогаются.
+     *
+     * @param zone    сколько клеток зелёной зоны, 2..25
+     * @param seconds сколько секунд держать, 0 — цель худшей стадии
+     */
+    void startMinigame(Player player, int zone, int seconds) {
+        practice.put(player.getUniqueId(), new Practice(
+                new GetUp(DrunkStage.BLACKOUT, random, zone, seconds), Bukkit.getCurrentTick() + 20 * 120));
+    }
+
+    /** Закрыть тестовое поле досрочно. */
+    void stopMinigame(Player player) {
+        if (player == null) return;
+        if (practice.remove(player.getUniqueId()) != null) player.clearTitle();
+    }
+
     /** Размер шкалы из настроек — для команд и подсказок. */
     int scale() {
         return settings.scale();
