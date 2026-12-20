@@ -503,8 +503,8 @@ final class DrunkManager implements Listener {
             finishBlackout(player);
             return;
         }
-        Integer deadline = minigameDeadline.get(id);
-        if (deadline != null && now - deadline >= 0) {
+        Integer fieldEnd = minigameDeadline.get(id);
+        if (fieldEnd != null && now - fieldEnd >= 0) {
             minigameDeadline.remove(id);
             Lie expired = lie.remove(id);
             if (expired != null) release(player, expired);
