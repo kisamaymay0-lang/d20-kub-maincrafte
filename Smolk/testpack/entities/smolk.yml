@@ -16,7 +16,17 @@ smolk:
     idle: idle
     walk: walk
     run: run
-    spawn: spawn
+    spawn: emerge
     attack: attack
     hurt: hurt
     death: death
+  # Клипы, которым мало штатных состояний: рык, еда, сон, погоня.
+  # Без цели Смолк осматривается, принюхивается, копается и укладывается спать.
+  skills:
+  - animate{a=roar} @self ~onEnterCombat 0.85
+  - animate{a=eat} @self ~onKill
+  - animate{a=look_around} @self ~onTimer:180 ?targetnotwithin{d=16}
+  - animate{a=sniff} @self ~onTimer:260 ?targetnotwithin{d=16} 0.7
+  - animate{a=dig} @self ~onTimer:600 ?targetnotwithin{d=16} 0.4
+  - skill{s=SmolkRest} @self ~onTimer:1400 ?targetnotwithin{d=16} 0.5
+  - skill{s=SmolkPounce} @self ~onTimer:40 ?targetwithin{d=1to5} ?onground 0.25
