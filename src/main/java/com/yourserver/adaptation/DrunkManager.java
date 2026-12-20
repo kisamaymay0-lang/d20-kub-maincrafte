@@ -114,8 +114,8 @@ final class DrunkManager implements Listener {
     private final Path storePath;
 
     private final Map<UUID, Integer> nextFall = new ConcurrentHashMap<>();
-    /** Когда заканчивается поле «встать», запущенное командой: иначе игрок остался бы лежать. */
-    private final Map<UUID, Integer> minigameDeadline = new ConcurrentHashMap<>();
+    /** Тестовые поля «встать» из /f8 drunk minigame: игрок стоит, ничего не блокируется. */
+    private final Map<UUID, Practice> practice = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> nextPuke = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> warnings = new ConcurrentHashMap<>();
     private static final String[] WARNINGS = {"ой-оййй…", "мннн-еее нехорошо…", "ща… погодите…",
@@ -129,6 +129,9 @@ final class DrunkManager implements Listener {
     }
 
     private record Lie(int wakeTick, boolean blackout, GetUp round) {}
+
+    /** Раунд для проверки: тик, конец которого закрывает поле сам. */
+    private record Practice(GetUp round, int end) {}
     private final Map<UUID, Integer> toastTicks = new ConcurrentHashMap<>();
     private final Set<BukkitTask> meals = new HashSet<>();
     private BukkitTask recoveryTask;
@@ -153,7 +156,6 @@ final class DrunkManager implements Listener {
             }
             if (completed) {
                 lie.remove(id);
-                minigameDeadline.remove(id);
                 release(player, state);
                 nextFall.put(id, now + 100);
             } else {
@@ -162,6 +164,43 @@ final class DrunkManager implements Listener {
             }
         });
     }
+
+    /** Тестовое поле: тик раз в серверный тик, поверх обычной игры. */
+    private void tickPractice() {
+        if (practice.isEmpty()) return;
+        int now = Bukkit.getCurrentTick();
+        practice.forEach((id, run) -> {
+            Player player = Bukkit.getPlayer(id);
+            if (player == null || player.isDead() || now - run.end() >= 0) {
+                practice.remove(id);
+                if (player != null && !player.isDead()) {
+                    player.clearTitle();
+                    player.sendActionBar(Component.text("Поле закрыто", NamedTextColor.GRAY));
+                }
+                return;
+            }
+            var input = player.getCurrentInput();
+            int keys = (input.isLeft() ? GetUp.A : 0) | (input.isRight() ? GetUp.D : 0)
+                    | (input.isSneak() ? GetUp.SHIFT : 0);
+            boolean completed = run.round().tick(keys);
+            if (run.round().tone != null) {
+                Sound note = run.round().tone == GetUp.Tone.WIN ? Sound.BLOCK_NOTE_BLOCK_CHIME : Sound.BLOCK_NOTE_BLOCK_PLING;
+                player.playSound(player.getLocation(), note, SoundCategory.PLAYERS, .75f,
+                        run.round().tone == GetUp.Tone.WIN ? 1.8f : .8f + run.round().dots() * .05f);
+            }
+            if (completed) {
+                practice.remove(id);
+                player.clearTitle();
+                player.sendMessage(Component.text("Поле «встать» пройдено", NamedTextColor.GREEN));
+                return;
+            }
+            Component line = run.round().started() ? run.round().prompt()
+                    : Component.text("Shift — начать", NamedTextColor.YELLOW);
+            player.showTitle(net.kyori.adventure.title.Title.title(line, Component.empty(),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(400), java.time.Duration.ZERO)));
+        });
+    }
+
     private final Map<UUID, Location> ceilings = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> lastWarning = new ConcurrentHashMap<>();
 
@@ -256,6 +295,7 @@ final class DrunkManager implements Listener {
     void start() {
         if (playersTask != null) return;
         recoveryTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickRecovery, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tickPractice, 1L, 1L);
         playersTask = Bukkit.getScheduler().runTaskTimer(plugin, this::tickPlayers, 20L, 20L);
         pukeTask = Bukkit.getScheduler().runTaskTimer(plugin, vomit::tick, 2L, 2L);
         // Покачивание считаем каждые два тика: так оно плавное, а не рывками.
@@ -305,30 +345,6 @@ final class DrunkManager implements Listener {
     /** Сколько секунд нужно держать ползунок, 0 — как у стадии. */
     int minigameSeconds() {
         return settings.minigameSeconds();
-    }
-
-    /**
-     * Запустить поле «встать» прямо сейчас, не трогая настройки: игрок ложится,
-     * дальше Shift и ползунок. Настройки {@code minigame-*} остаются для обычных падений.
-     *
-     * @return false, если игрок уже без сознания или поле нельзя начать
-     */
-    boolean startMinigame(Player player, int zone, int seconds) {
-        UUID id = player.getUniqueId();
-        if (hold.containsKey(id)) return false;
-        Lie current = lie.get(id);
-        if (current != null && current.blackout) return false;
-        if (current != null) release(player, lie.remove(id));
-        decayProgress.remove(id);
-        int now = Bukkit.getCurrentTick();
-        int end = now + 20 * 120;
-        lie.put(id, new Lie(end, false, new GetUp(stage(player), random, zone, seconds)));
-        minigameDeadline.put(id, end);
-        sway.remove(id);
-        player.setVelocity(new Vector());
-        keepProne(player);
-        player.sendActionBar(Component.empty());
-        return true;
     }
 
     /** Размер шкалы из настроек — для команд и подсказок. */
@@ -395,7 +411,7 @@ final class DrunkManager implements Listener {
         lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
-        minigameDeadline.remove(id);
+        practice.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
             release(player, state);
@@ -501,14 +517,6 @@ final class DrunkManager implements Listener {
             // Wake up mentally, not physically: keep the crawl pose and its client ceiling.
             lie.put(id, new Lie(now, false, new GetUp(DrunkStage.BLACKOUT, random, settings.minigameZone(), settings.minigameSeconds())));
             finishBlackout(player);
-            return;
-        }
-        Integer fieldEnd = minigameDeadline.get(id);
-        if (fieldEnd != null && now - fieldEnd >= 0) {
-            minigameDeadline.remove(id);
-            Lie expired = lie.remove(id);
-            if (expired != null) release(player, expired);
-            player.sendActionBar(Component.text("Поле закрылось — встал", NamedTextColor.GRAY));
             return;
         }
         keepProne(player);
@@ -1009,7 +1017,7 @@ final class DrunkManager implements Listener {
         lastWarning.remove(id);
         nextPuke.remove(id);
         warnings.remove(id);
-        minigameDeadline.remove(id);
+        practice.remove(id);
         Lie state = lie.remove(id);
         if (state != null) {
             release(event.getPlayer(), state);

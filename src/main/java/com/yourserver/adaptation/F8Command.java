@@ -1096,20 +1096,31 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     // ===== ОПЬЯНЕНИЕ =====
 
     /**
-     * {@code /f8 drunk minigame <клеток> <секунд>} — сразу запустить поле «встать»
-     * с этими параметрами; {@code /f8 drunk minigame [ник] <клеток> <секунд} — то же
-     * для другого игрока. Без чисел показывает то, что стоит в настройках для падений.
+     * {@code /f8 drunk minigame <клеток> <секунд>} — тестовое поле «встать» для админа:
+     * раунд запускается сразу, игрок не ложится и ничем не ограничен.
+     * {@code /f8 drunk minigame [ник] <клеток> <секунд>} — то же другому игроку,
+     * {@code /f8 drunk minigame stop [ник]} — закрыть поле.
      */
     private boolean minigame(CommandSender sender, DrunkManager manager, String[] args) {
         if (!sender.hasPermission("f8.admin")) {
             sender.sendMessage("§cНедостаточно прав.");
             return true;
         }
+        if (args.length >= 3 && args[2].equalsIgnoreCase("stop")) {
+            Player target = args.length >= 4 ? Bukkit.getPlayerExact(args[3])
+                    : sender instanceof Player self ? self : null;
+            if (target == null) {
+                sender.sendMessage("§cКого останавливать? /f8 drunk minigame stop <ник>");
+                return true;
+            }
+            manager.stopMinigame(target);
+            sender.sendMessage("§7Поле «встать» у §f" + target.getName() + "§7 закрыто.");
+            return true;
+        }
         if (args.length < 4) {
-            sender.sendMessage("§7По умолчанию после падения: зона §f" + manager.minigameZone()
-                    + " §7клеток, держать §f"
+            sender.sendMessage("§7Настройки падений: зона §f" + manager.minigameZone() + " §7клеток, держать §f"
                     + (manager.minigameSeconds() == 0 ? "как у стадии" : manager.minigameSeconds() + " с"));
-            sender.sendMessage("§7Запуск: /f8 drunk minigame [ник] <клеток 2..25> <секунд 0..300>");
+            sender.sendMessage("§7Запуск: /f8 drunk minigame [ник] <клеток 2..25> <секунд 0..300>, стоп: /f8 drunk minigame stop");
             return true;
         }
         boolean named = args.length >= 5;
@@ -1138,13 +1149,10 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             sender.sendMessage("§cКлеток — от 2 до 25, секунд — от 0 до 300.");
             return true;
         }
-        if (!manager.startMinigame(target, zone, seconds)) {
-            sender.sendMessage("§c" + target.getName() + " сейчас не может: без сознания или уже поднимается.");
-            return true;
-        }
-        sender.sendMessage("§aПоле «встать» запущено для §f" + target.getName() + "§a: зона §f" + zone
-                + " §aклеток, держать §f" + (seconds == 0 ? "как у стадии" : seconds + " с"));
-        sender.sendMessage("§7Shift начинает попытку. Настройки падений это не меняет.");
+        manager.startMinigame(target, zone, seconds);
+        sender.sendMessage("§aТестовое поле запущено для §f" + target.getName() + "§a: зона §f" + zone
+                + " §aклеток, держать §f" + (seconds == 0 ? "как у худшей стадии" : seconds + " с"));
+        sender.sendMessage("§7Shift начинается попытку, A и D качают ползунок. Игрок не ложится, настройки не меняются.");
         return true;
     }
 
@@ -1258,7 +1266,12 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         if (head.equals("drunk")) {
             if (args.length == 2) return suggest(List.of("<ник>", "me", "clear", "minigame"), args[1]);
             if (args[1].equalsIgnoreCase("minigame")) {
-                return args.length == 3 ? List.of("5") : args.length == 4 ? List.of("0") : List.of();
+                return switch (args.length) {
+                    case 3 -> List.of("stop", "5");
+                    case 4 -> List.of("10");
+                    case 5 -> List.of("3");
+                    default -> List.of();
+                };
             }
             return List.of();
         }
