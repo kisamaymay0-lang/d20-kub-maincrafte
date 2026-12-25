@@ -574,7 +574,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 && !player.isOnGround()
                 && !player.isClimbing()
                 && !player.isInWater()
-                && !player.isPassenger()
+                && player.getVehicle() == null
                 && !player.hasPotionEffect(PotionEffectType.BLINDNESS)
                 && player.getCooledAttackStrength(0.5f) > 0.9f;
     }
