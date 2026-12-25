@@ -143,41 +143,16 @@ jobs:
       if: steps.maven.outputs.exit_code != '0'
       run: exit 1
 
-    - name: Package optional defocus assets
-      run: cd docs/defocus && zip -r ../../f8-defocus.zip assets
-
-    - name: Package balance textures and font
-      run: cd docs/balance && zip -r ../../balance.zip assets
-
-    - name: Package d20 dice assets
-      run: |
-        mkdir -p dice-pack/assets/f8resurs/font dice-pack/assets/f8resurs/textures/gui/dice
-        cp resourcepack/assets/f8resurs/font/dice.json dice-pack/assets/f8resurs/font/
-        cp resourcepack/assets/f8resurs/textures/gui/dice/*.png dice-pack/assets/f8resurs/textures/gui/dice/
-        (cd dice-pack && zip -r ../d20-dice-f8resurs.zip assets)
-
-    - name: Package resin add-ons
-      run: |
-        (cd docs/resin/pack && zip -r ../../../resin-resources.zip assets)
-        (cd docs/resin/engine && zip -r ../../../resin-craftengine.zip configuration)
-        cp src/main/resources/settings/{resin-loot,medals}.yml .
+    - name: Package plugin jar
+      if: steps.maven.outputs.exit_code == '0'
+      run: cp target/*.jar f8-plugin.jar
 
     - name: Upload Artifact
       if: steps.maven.outputs.exit_code == '0'
       uses: actions/upload-artifact@v4
       with:
         name: f8-plugin-10.39
-        path: |
-          f8-defocus.zip
-          balance.zip
-          d20-dice-f8resurs.zip
-          Smolk-testpack.zip
-          resin-*.zip
-          resin-loot.yml
-          medals.yml
-          target/*.jar
-          docs/f8resurspack-fixed.zip
-          docs/craftengine-blocks/**
+        path: f8-plugin.jar
 
   publish:
     needs: build
@@ -193,5 +168,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/*.jar f8-plugin.jar
-          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar f8-defocus.zip balance.zip d20-dice-f8resurs.zip Smolk-testpack.zip resin-*.zip resin-loot.yml medals.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
+          gh release create "build-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" f8-plugin.jar --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "F8 #$GITHUB_RUN_NUMBER" --notes "Purpur 26.2 — $GITHUB_SHA" --latest
