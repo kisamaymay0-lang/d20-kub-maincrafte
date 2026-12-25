@@ -62,6 +62,9 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, DiceRules.Phase> newPhases = new HashMap<>();
     private final Map<UUID, Integer> newValues = new HashMap<>();
     private final Map<UUID, BukkitTask> newTasks = new HashMap<>();
+    /** Заряд атаки в прошлом тике: ванилла обнуляет его до события урона. */
+    private final Map<UUID, Float> attackReady = new HashMap<>();
+    private BukkitTask readyTask;
 
     static String loreLine(DiceRules.Variant variant) {
         return variant == DiceRules.Variant.OLD ? CHAR_LORE_OLD : CHAR_LORE_NEW;
@@ -85,6 +88,13 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 plugin instanceof AdaptationPlugin
                         ? (AdaptationPlugin) plugin
                         : null;
+        // Ванилла сбрасывает заряд атаки до события урона, поэтому готовность
+        // к криту снимаем каждый тик и в момент удара берём свежий снимок.
+        this.readyTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                attackReady.put(online.getUniqueId(), online.getCooledAttackStrength(0.5f));
+            }
+        }, 1L, 1L);
     }
 
     @Override
@@ -412,7 +422,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
         if (variant == DiceRules.Variant.NEW) {
             DiceRules.Phase phase = newPhases.get(uuid);
-            switch (DiceRules.onHit(DiceRules.Variant.NEW, phase, isVanillaCrit(attacker))) {
+            switch (DiceRules.onHit(DiceRules.Variant.NEW, phase, countsAsCrit(attacker, hand))) {
                 case IGNORE -> {
                     return;
                 }
@@ -570,13 +580,26 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
     /** Ванильный крит: падение, не на земле, полный заряд атаки, без слепоты/лестниц/воды/ездока. */
     private boolean isVanillaCrit(Player player) {
-        return player.getFallDistance() > 0f
+        // Живую проверку оставляем на всякий случай, но главная надежда — снимок
+        // прошлого тика: в момент события ванилла заряд уже обнулила.
+        float ready = Math.max(player.getCooledAttackStrength(0.5f),
+                attackReady.getOrDefault(player.getUniqueId(), 0f));
+        return ready > 0.9f
+                && player.getFallDistance() > 0f
                 && !player.isOnGround()
                 && !player.isClimbing()
                 && !player.isInWater()
                 && player.getVehicle() == null
-                && !player.hasPotionEffect(PotionEffectType.BLINDNESS)
-                && player.getCooledAttackStrength(0.5f) > 0.9f;
+                && !player.hasPotionEffect(PotionEffectType.BLINDNESS);
+    }
+
+    /**
+     * Крит для нового броска: меч и топор требуют настоящий ванильный крит,
+     * любое другое оружие — любой удар уже считается критом.
+     */
+    private boolean countsAsCrit(Player attacker, ItemStack hand) {
+        if (!DiceRules.needsVanillaCrit(hand.getType().name())) return true;
+        return isVanillaCrit(attacker);
     }
 
     private void startNewRoll(Player player) {
@@ -798,6 +821,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
     public void onQuit(PlayerQuitEvent event) {
         cleanup(event.getPlayer().getUniqueId());
         cleanupNew(event.getPlayer().getUniqueId());
+        attackReady.remove(event.getPlayer().getUniqueId());
         activeCheaters.remove(event.getPlayer().getUniqueId());
         cheatCooldowns.remove(event.getPlayer().getUniqueId());
     }
@@ -809,6 +833,11 @@ public class DiceRollListener implements Listener, CommandExecutor {
         for (UUID uuid : new ArrayList<>(newTasks.keySet())) {
             cleanupNew(uuid);
         }
+        if (readyTask != null) {
+            readyTask.cancel();
+            readyTask = null;
+        }
+        attackReady.clear();
         activeCheaters.clear();
         cheatCooldowns.clear();
     }

@@ -48,4 +48,13 @@ final class DiceRules {
         if (phase == Phase.READY) return crit ? Action.SPEND_AND_REROLL : Action.SPEND;
         return crit ? Action.START_ROLL : Action.IGNORE;
     }
+
+    /**
+     * Нужен ли оружию настоящий ванильный крит: меч и топор — да (падение +
+     * полный заряд). Любое другое оружие новым броском считается критом
+     * при любом ударе.
+     */
+    static boolean needsVanillaCrit(String materialName) {
+        return materialName.endsWith("_SWORD") || materialName.endsWith("_AXE");
+    }
 }

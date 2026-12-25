@@ -6,7 +6,9 @@ import com.yourserver.adaptation.DiceRules.Variant;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Новый «Бросок»: крутка только с крита, трата любым ударом, крит-трата — заново. Старый — как было. */
 final class DiceRulesTest {
@@ -49,5 +51,22 @@ final class DiceRulesTest {
         assertEquals(Action.START_ROLL, DiceRules.onHit(Variant.OLD, Phase.ROLLING, false));
         assertEquals(Action.SPEND, DiceRules.onHit(Variant.OLD, Phase.READY, false));
         assertEquals(Action.SPEND, DiceRules.onHit(Variant.OLD, Phase.READY, true));
+    }
+
+    @Test
+    void мечИТопорНуждаетсяВВанильномКритеОстальноеНет() {
+        assertTruePublic(DiceRules.needsVanillaCrit("DIAMOND_SWORD"));
+        assertTruePublic(DiceRules.needsVanillaCrit("WOODEN_AXE"));
+        assertFalsePublic(DiceRules.needsVanillaCrit("TRIDENT"));
+        assertFalsePublic(DiceRules.needsVanillaCrit("IRON_PICKAXE"));
+        assertFalsePublic(DiceRules.needsVanillaCrit("MACE"));
+    }
+
+    private static void assertTruePublic(boolean v) {
+        if (!v) throw new AssertionError("expected true");
+    }
+
+    private static void assertFalsePublic(boolean v) {
+        if (v) throw new AssertionError("expected false");
     }
 }
