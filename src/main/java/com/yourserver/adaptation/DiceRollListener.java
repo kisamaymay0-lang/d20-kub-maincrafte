@@ -455,7 +455,24 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     int next = DiceRules.diceForNextRoll(rolled, critSpent, critWeapon);
                     if (next <= 1) newNextDice.remove(uuid);
                     else newNextDice.put(uuid, next);
-                    if (critSpent) startNewRoll(attacker, next);
+                    if (critSpent) {
+                        long lastEcho = values.size() > 1 ? DiceRules.echoDelayTicks(values.size() - 1) : 0;
+                        if (lastEcho > 0) {
+                            // Новые кубы лежат в буфере, пока прошлые эхо-кубы отыграют.
+                            newPhases.put(uuid, DiceRules.Phase.ROLLING);
+                            showDiceTitle(attacker, values);
+                            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                                if (attacker.isOnline()
+                                        && newPhases.get(uuid) == DiceRules.Phase.ROLLING
+                                        && !newTasks.containsKey(uuid)
+                                        && variantOf(attacker.getInventory().getItemInMainHand()) == DiceRules.Variant.NEW) {
+                                    startNewRoll(attacker, next);
+                                }
+                            }, lastEcho);
+                        } else {
+                            startNewRoll(attacker, next);
+                        }
+                    }
                     return;
                 }
             }
@@ -724,13 +741,16 @@ public class DiceRollListener implements Listener, CommandExecutor {
         for (int i = 1; i < values.size(); i++) {
             int roll = values.get(i);
             plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> applyEcho(attacker, victimId, baseDamage, roll),
+                    () -> applyEcho(attacker, victimId, baseDamage, roll, values.size()),
                     DiceRules.echoDelayTicks(i));
         }
     }
 
-    /** Эхо-куб: заново наносит исходный урон хита, умноженный своим значением. */
-    private void applyEcho(Player attacker, UUID victimId, double baseDamage, int roll) {
+    /**
+     * Эхо-куб: заново наносит исходный урон хита × свой множитель, ослабленный
+     * по числу кубов в броске (двойные — вдвое, тройные — втрое).
+     */
+    private void applyEcho(Player attacker, UUID victimId, double baseDamage, int roll, int totalDice) {
         var entity = Bukkit.getEntity(victimId);
         if (!(entity instanceof LivingEntity victim) || victim.isDead() || !victim.isValid()) return;
         if (roll == 1) {
@@ -740,7 +760,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         if (attacker.isOnline()) newHitEffects(attacker, victim, roll);
         echoing.add(victimId);
         try {
-            victim.damage(baseDamage * DiceRules.multiplier(roll), attacker);
+            victim.damage(baseDamage * DiceRules.multiplier(roll) / Math.max(1, totalDice), attacker);
         } catch (RuntimeException ignored) {
         } finally {
             echoing.remove(victimId);

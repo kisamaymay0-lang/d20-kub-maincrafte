@@ -71,10 +71,10 @@ final class DiceRulesTest {
         assertEquals(2.0, DiceRules.multiplier(17));
         assertEquals(2.5, DiceRules.multiplier(19));
         assertEquals(4.0, DiceRules.multiplier(20));
-        assertEquals(2, DiceRules.luckGain(1));
-        assertEquals(2, DiceRules.luckGain(5));
-        assertEquals(1, DiceRules.luckGain(6));
-        assertEquals(1, DiceRules.luckGain(10));
+        assertEquals(1, DiceRules.luckGain(1));
+        assertEquals(1, DiceRules.luckGain(5));
+        assertEquals(0, DiceRules.luckGain(6));
+        assertEquals(0, DiceRules.luckGain(10));
         assertEquals(0, DiceRules.luckGain(11));
         assertEquals(0, DiceRules.luckGain(20));
         assertEquals(5, DiceRules.effectiveRoll(3, 2));
@@ -90,7 +90,7 @@ final class DiceRulesTest {
         assertEquals(1, DiceRules.diceForNextRoll(2, false, true));
         assertEquals(1, DiceRules.diceForNextRoll(1, true, false));
         assertEquals(0, DiceRules.echoDelayTicks(0));
-        assertEquals(20, DiceRules.echoDelayTicks(1));
-        assertEquals(60, DiceRules.echoDelayTicks(2));
+        assertEquals(8, DiceRules.echoDelayTicks(1));
+        assertEquals(16, DiceRules.echoDelayTicks(2));
     }
 }

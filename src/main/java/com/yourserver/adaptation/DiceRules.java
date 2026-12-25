@@ -68,11 +68,9 @@ final class DiceRules {
         return 4.0;
     }
 
-    /** Очки удачи за сырую кость: 1–5 → +2, 6–10 → +1, дальше пусто. */
+    /** Очки удачи за сырую кость: только 1–5 дают +1 очко, остальное пусто. */
     static int luckGain(int rawRoll) {
-        if (rawRoll <= 5) return 2;
-        if (rawRoll <= 10) return 1;
-        return 0;
+        return rawRoll <= 5 ? 1 : 0;
     }
 
     /** Итоговое число с пулом удачи (пул не тратится, значение не выше 20). */
@@ -90,10 +88,10 @@ final class DiceRules {
         return rolledDice >= 3 ? 1 : rolledDice + 1;
     }
 
-    /** Задержка эхо-куба от траты: второй +1 секунда, третий +3 секунды. */
+    /** Задержка эхо-куба от траты: второй +0.4 секунды, третий +0.8 секунды. */
     static long echoDelayTicks(int dieIndex) {
         if (dieIndex <= 0) return 0;
-        if (dieIndex == 1) return 20;
-        return 60;
+        if (dieIndex == 1) return 8;
+        return 16;
     }
 }
