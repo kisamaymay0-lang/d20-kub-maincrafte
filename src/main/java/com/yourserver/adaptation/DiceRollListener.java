@@ -5,7 +5,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.Particle;
-import org.bukkit.Tag;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -35,6 +34,12 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.title.Title;
+
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -46,8 +51,28 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, BossBar> playerBossBars = new HashMap<>();
     private final Map<UUID, Integer> activeCheaters = new HashMap<>();
     private final Map<UUID, Long> cheatCooldowns = new HashMap<>();
-    private final String CHAR_LORE = "§dБросок I";
+    // Новый «Бросок I» — механика с титлбаром; «Бросок old» — прежняя (боссбар).
+    private static final String CHAR_LORE_NEW = "§dБросок I";
+    private static final String CHAR_LORE_OLD = "§dБросок old";
     private static final int CHEAT_COOLDOWN_SECONDS = 5;
+
+    // Новый бросок: крутка в титле сразу от крита, готовый результат - 5 секунд на удар.
+    private static final int NEW_ROLL_TICKS = 30;
+    private static final int NEW_READY_TICKS = 100;
+    private final Map<UUID, DiceRules.Phase> newPhases = new HashMap<>();
+    private final Map<UUID, Integer> newValues = new HashMap<>();
+    private final Map<UUID, BukkitTask> newTasks = new HashMap<>();
+
+    private static String loreLine(DiceRules.Variant variant) {
+        return variant == DiceRules.Variant.OLD ? CHAR_LORE_OLD : CHAR_LORE_NEW;
+    }
+
+    private static DiceRules.Variant variantArg(String arg) {
+        if (arg == null) return DiceRules.Variant.NEW;
+        if (arg.equalsIgnoreCase("old")) return DiceRules.Variant.OLD;
+        if (arg.equalsIgnoreCase("new")) return DiceRules.Variant.NEW;
+        return null;
+    }
 
     // Ссылка на основной плагин, чтобы вызывать метод лома адаптации
     private final AdaptationPlugin adaptationPlugin;
@@ -65,7 +90,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(ChatColor.RED + "Использование: /d20 give <игрок>, /d20 cheat <1…20> или /d20 enchant <ID>");
+            sender.sendMessage(ChatColor.RED + "Использование: /d20 give <игрок> [new|old], /d20 cheat <1…20> или /d20 enchant <ID> [new|old]");
             return true;
         }
 
@@ -129,18 +154,25 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 return true;
             }
 
+            DiceRules.Variant variant = variantArg(args.length >= 3 ? args[2] : null);
+            if (variant == null) {
+                player.sendMessage(ChatColor.RED + "Вид броска: new (новый) или old (старый). Пример: /d20 enchant mace old");
+                return true;
+            }
+
             ItemStack item = new ItemStack(material);
             ItemMeta meta = item.getItemMeta();
             if (meta != null) {
                 List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-                lore.add(CHAR_LORE);
+                lore.add(loreLine(variant));
                 meta.setLore(lore);
                 meta.setEnchantmentGlintOverride(true);
                 item.setItemMeta(meta);
             }
 
             player.getInventory().addItem(item);
-            player.sendMessage(ChatColor.GREEN + "Вам успешно выдан предмет " + material.name() + " с чаром Бросок I!");
+            player.sendMessage(ChatColor.GREEN + "Вам успешно выдан предмет " + material.name()
+                    + " с чаром " + ChatColor.stripColor(loreLine(variant)) + "!");
             return true;
         }
 
@@ -150,16 +182,21 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 sender.sendMessage(ChatColor.RED + "Игрок не найден.");
                 return true;
             }
+            DiceRules.Variant variant = variantArg(args.length >= 3 ? args[2] : null);
+            if (variant == null) {
+                sender.sendMessage(ChatColor.RED + "Вид броска: new (новый) или old (старый). Пример: /d20 give Игрок old");
+                return true;
+            }
             ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
             ItemMeta meta = book.getItemMeta();
             if (meta != null) {
                 meta.setDisplayName("§bЧародейская книга");
-                meta.setLore(Collections.singletonList(CHAR_LORE));
+                meta.setLore(Collections.singletonList(loreLine(variant)));
                 meta.setEnchantmentGlintOverride(true);
                 book.setItemMeta(meta);
             }
             target.getInventory().addItem(book);
-            sender.sendMessage(ChatColor.GREEN + "Книга выдана игроку " + target.getName());
+            sender.sendMessage(ChatColor.GREEN + "Книга (" + ChatColor.stripColor(loreLine(variant)) + ") выдана игроку " + target.getName());
             return true;
         }
 
@@ -167,19 +204,22 @@ public class DiceRollListener implements Listener, CommandExecutor {
         return true;
     }
 
-    // ===== МЕТОД ДЛЯ ПРОВЕРКИ ЛОРА "БРОСОК" =====
-    public boolean hasD20Lore(ItemStack item) {
-        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) return false;
+    // ===== МЕТОДЫ ДЛЯ ПРОВЕРКИ ЛОРА "БРОСОК" =====
+    /** Вид броска на предмете: лор «Бросок I» — новый, «Бросок old» — старый; иначе null. */
+    static DiceRules.Variant variantOf(ItemStack item) {
+        if (item == null || item.getType() == Material.AIR || !item.hasItemMeta()) return null;
         ItemMeta meta = item.getItemMeta();
-        if (meta == null || !meta.hasLore()) return false;
+        if (meta == null || !meta.hasLore()) return null;
 
         for (String line : meta.getLore()) {
-            String cleanLine = ChatColor.stripColor(line).trim();
-            if (cleanLine.equals("Бросок I")) {
-                return true;
-            }
+            DiceRules.Variant variant = DiceRules.variantOfLine(ChatColor.stripColor(line));
+            if (variant != null) return variant;
         }
-        return false;
+        return null;
+    }
+
+    public boolean hasD20Lore(ItemStack item) {
+        return variantOf(item) != null;
     }
 
     // ===== ПРОВЕРКА АДАПТАЦИИ (для запрета объединения) =====
@@ -206,8 +246,10 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
         if (left == null || right == null) return;
 
-        boolean leftHasD20 = hasD20Lore(left);
-        boolean rightHasD20 = hasD20Lore(right);
+        DiceRules.Variant leftVariant = variantOf(left);
+        DiceRules.Variant rightVariant = variantOf(right);
+        boolean leftHasD20 = leftVariant != null;
+        boolean rightHasD20 = rightVariant != null;
         boolean leftHasAdaptation = hasAdaptationLore(left);
         boolean rightHasAdaptation = hasAdaptationLore(right);
 
@@ -220,14 +262,14 @@ public class DiceRollListener implements Listener, CommandExecutor {
         // Если нет броска — выходим
         if (!leftHasD20 && !rightHasD20) return;
 
-        // Обычная логика накладывания броска (как было)
-        boolean isSword = Tag.ITEMS_SWORDS.isTagged(left.getType());
-        boolean isBook = left.getType() == Material.ENCHANTED_BOOK;
-
-        if (!isSword && !isBook) {
+        // Новый и старый бросок друг с другом не объединяются.
+        if (leftVariant != null && rightVariant != null && leftVariant != rightVariant) {
             event.setResult(null);
             return;
         }
+        DiceRules.Variant variant = leftVariant != null ? leftVariant : rightVariant;
+
+        // Бросок (оба вида) можно накладывать на любое оружие и любой предмет, а не только на меч.
 
         // Проверка несовместимости с Заговором огня
         boolean leftHasFire = left.getEnchantments().containsKey(Enchantment.FIRE_ASPECT);
@@ -245,14 +287,16 @@ public class DiceRollListener implements Listener, CommandExecutor {
             return;
         }
 
-        if (!isSword && left.getType() != Material.ENCHANTED_BOOK) {
-            event.setResult(null);
-            return;
+        // Книга броска слева, оружие справа: базой результата будет предмет справа.
+        ItemStack base = left;
+        if (leftVariant != null && rightVariant == null
+                && left.getType() == Material.ENCHANTED_BOOK && right.getType() != Material.ENCHANTED_BOOK) {
+            base = right;
         }
 
         ItemStack result = event.getResult();
-        if (result == null || result.getType() == Material.AIR) {
-            result = left.clone();
+        if (base != left || result == null || result.getType() == Material.AIR) {
+            result = base.clone();
         }
 
         if (right.getType() == Material.ENCHANTED_BOOK && right.getItemMeta() instanceof EnchantmentStorageMeta && result.getType() == Material.ENCHANTED_BOOK) {
@@ -271,9 +315,14 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 return;
             }
 
-            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-            if (!hasD20Lore(result)) {
-                lore.add(CHAR_LORE);
+            DiceRules.Variant resultVariant = variantOf(result);
+            if (resultVariant != null && resultVariant != variant) {
+                event.setResult(null);
+                return;
+            }
+            if (resultVariant == null) {
+                List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+                lore.add(loreLine(variant));
                 meta.setLore(lore);
             }
             meta.setEnchantmentGlintOverride(true);
@@ -293,7 +342,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
         ItemStack bottom = inv.getItem(1);
 
         ItemStack targetItem = (top != null) ? top : bottom;
-        if (targetItem == null || !hasD20Lore(targetItem)) return;
+        DiceRules.Variant variant = variantOf(targetItem);
+        if (targetItem == null || variant == null) return;
 
         ItemMeta meta = targetItem.getItemMeta();
         if (meta == null) return;
@@ -326,7 +376,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
             List<String> lore = resultMeta.hasLore() ? new ArrayList<>(resultMeta.getLore()) : new ArrayList<>();
             if (!hasD20Lore(result)) {
-                lore.add(CHAR_LORE);
+                lore.add(loreLine(variant));
             }
             resultMeta.setLore(lore);
             resultMeta.setEnchantmentGlintOverride(true);
@@ -342,7 +392,9 @@ public class DiceRollListener implements Listener, CommandExecutor {
         if (event.getEntity() instanceof Player) {
             Player victim = (Player) event.getEntity();
             UUID victimUUID = victim.getUniqueId();
-            if (rollingTasks.containsKey(victimUUID) && !waitingForHit.containsKey(victimUUID)) {
+            boolean victimRolling = (rollingTasks.containsKey(victimUUID) && !waitingForHit.containsKey(victimUUID))
+                    || newPhases.get(victimUUID) == DiceRules.Phase.ROLLING;
+            if (victimRolling) {
                 if (!(event.getDamager() instanceof Player && event.getDamager().equals(victim))) {
                     event.setDamage(event.getDamage() * 0.70);
                     victim.getWorld().spawnParticle(Particle.CRIT, victim.getLocation().add(0, 1, 0), 3, 0.2, 0.2, 0.2, 0.01);
@@ -353,10 +405,40 @@ public class DiceRollListener implements Listener, CommandExecutor {
         if (!(event.getDamager() instanceof Player)) return;
         Player attacker = (Player) event.getDamager();
         ItemStack hand = attacker.getInventory().getItemInMainHand();
-        if (!hasD20Lore(hand)) return;
+        DiceRules.Variant variant = variantOf(hand);
+        if (variant == null) return;
 
         UUID uuid = attacker.getUniqueId();
 
+        if (variant == DiceRules.Variant.NEW) {
+            DiceRules.Phase phase = newPhases.get(uuid);
+            switch (DiceRules.onHit(DiceRules.Variant.NEW, phase, isVanillaCrit(attacker))) {
+                case IGNORE -> {
+                    return;
+                }
+                case START_ROLL -> {
+                    startNewRoll(attacker);
+                    return;
+                }
+                case SPEND -> {
+                    int roll = newValues.getOrDefault(uuid, 0);
+                    cleanupNew(uuid);
+                    if (roll > 0) applyDiceEffects(attacker, event, roll);
+                    return;
+                }
+                case SPEND_AND_REROLL -> {
+                    int roll = newValues.getOrDefault(uuid, 0);
+                    cleanupNew(uuid);
+                    if (roll > 0) applyDiceEffects(attacker, event, roll);
+                    // Потратили критом — кубик сразу заново.
+                    startNewRoll(attacker);
+                    return;
+                }
+            }
+            return;
+        }
+
+        // Старый «Бросок old» — как было раньше.
         if (waitingForHit.containsKey(uuid)) {
             int roll = waitingForHit.remove(uuid);
             cleanup(uuid);
@@ -376,8 +458,16 @@ public class DiceRollListener implements Listener, CommandExecutor {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
+        ItemStack newHand = player.getInventory().getItem(event.getNewSlot());
+
+        if (newPhases.containsKey(uuid)) {
+            if (variantOf(newHand) != DiceRules.Variant.NEW) {
+                cleanupNew(uuid);
+                player.sendMessage(ChatColor.RED + "Бафф чара \"Бросок I\" был отменен, так как вы сменили предмет в руке!");
+            }
+        }
+
         if (rollingTasks.containsKey(uuid) && !waitingForHit.containsKey(uuid)) {
-            ItemStack newHand = player.getInventory().getItem(event.getNewSlot());
             if (!hasD20Lore(newHand)) {
                 cleanup(uuid);
                 player.sendMessage(ChatColor.RED + "Бафф чара \"Бросок I\" был отменен, так как вы сменили предмет в руке!");
@@ -466,6 +556,89 @@ public class DiceRollListener implements Listener, CommandExecutor {
             }
         }.runTaskTimer(plugin, 0L, 2L);
         rollingTasks.put(uuid, task);
+    }
+
+    // ===== НОВЫЙ БРОСОК: число крутится сразу в титлбаре (глиф шрифта f8resurs:dice) =====
+    private void showDiceTitle(Player player, boolean rolling, int face) {
+        Component dice = Component.text(String.valueOf((char) (0xe200 + face))).font(Key.key("f8resurs", "dice"));
+        Component subtitle = rolling
+                ? Component.text("Крутится…", NamedTextColor.GOLD)
+                : Component.text("Выпало: " + face + " — следующий удар!", NamedTextColor.YELLOW);
+        player.showTitle(Title.title(dice, subtitle,
+                Title.Times.times(Duration.ZERO, Duration.ofMillis(400), Duration.ZERO)));
+    }
+
+    /** Ванильный крит: падение, не на земле, полный заряд атаки, без слепоты/лестниц/воды/ездока. */
+    private boolean isVanillaCrit(Player player) {
+        return player.getFallDistance() > 0f
+                && !player.isOnGround()
+                && !player.isClimbing()
+                && !player.isInWater()
+                && !player.isPassenger()
+                && !player.hasPotionEffect(PotionEffectType.BLINDNESS)
+                && player.getCooledAttackStrength(0.5f) > 0.9f;
+    }
+
+    private void startNewRoll(Player player) {
+        UUID uuid = player.getUniqueId();
+        cleanupNew(uuid);
+        newPhases.put(uuid, DiceRules.Phase.ROLLING);
+        // Число начинает крутиться сразу же, в титлбаре.
+        showDiceTitle(player, true, ThreadLocalRandom.current().nextInt(1, 21));
+
+        BukkitTask task = new BukkitRunnable() {
+            int ticks = NEW_ROLL_TICKS;
+
+            @Override
+            public void run() {
+                if (!player.isOnline()
+                        || variantOf(player.getInventory().getItemInMainHand()) != DiceRules.Variant.NEW) {
+                    cleanupNew(uuid);
+                    return;
+                }
+                if (newPhases.get(uuid) == DiceRules.Phase.ROLLING) {
+                    ticks -= 2;
+                    if (ticks <= 0) {
+                        int finalRoll;
+                        if (activeCheaters.containsKey(uuid)) {
+                            finalRoll = activeCheaters.remove(uuid);
+                        } else {
+                            finalRoll = ThreadLocalRandom.current().nextInt(1, 21);
+                        }
+                        newValues.put(uuid, finalRoll);
+                        newPhases.put(uuid, DiceRules.Phase.READY);
+                        ticks = NEW_READY_TICKS;
+                        showDiceTitle(player, false, finalRoll);
+                        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                        return;
+                    }
+                    showDiceTitle(player, true, ThreadLocalRandom.current().nextInt(1, 21));
+                    if (ticks % 4 == 0) {
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
+                    }
+                    return;
+                }
+                // READY: показываем выпавшее число, ждём удар 5 секунд.
+                ticks -= 2;
+                if (ticks <= 0) {
+                    cleanupNew(uuid);
+                    player.sendMessage(ChatColor.RED + "Время для удара истекло!");
+                    return;
+                }
+                Integer value = newValues.get(uuid);
+                if (value != null) showDiceTitle(player, false, value);
+            }
+        }.runTaskTimer(plugin, 2L, 2L);
+        newTasks.put(uuid, task);
+    }
+
+    private void cleanupNew(UUID uuid) {
+        newPhases.remove(uuid);
+        newValues.remove(uuid);
+        BukkitTask task = newTasks.remove(uuid);
+        if (task != null) task.cancel();
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null && player.isOnline()) player.clearTitle();
     }
 
     private void applyDiceEffects(Player attacker, EntityDamageByEntityEvent event, int roll) {
@@ -624,6 +797,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         cleanup(event.getPlayer().getUniqueId());
+        cleanupNew(event.getPlayer().getUniqueId());
         activeCheaters.remove(event.getPlayer().getUniqueId());
         cheatCooldowns.remove(event.getPlayer().getUniqueId());
     }
@@ -631,6 +805,9 @@ public class DiceRollListener implements Listener, CommandExecutor {
     public void disable() {
         for (UUID uuid : new ArrayList<>(playerBossBars.keySet())) {
             cleanup(uuid);
+        }
+        for (UUID uuid : new ArrayList<>(newTasks.keySet())) {
+            cleanupNew(uuid);
         }
         activeCheaters.clear();
         cheatCooldowns.clear();

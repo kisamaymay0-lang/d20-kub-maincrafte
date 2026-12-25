@@ -10,9 +10,9 @@ commands:
     usage: /profile или /profile medal give <игрок> <copper|silver|gold> <название> | <заслуга>
 
   d20:
-    description: Выдать книгу с чаром Бросок I
+    description: Выдать книгу с чаром Бросок (new — титлбар, old — прежний боссбар)
     permission: f8.admin
-    usage: /d20 give <игрок>, /d20 cheat <1…20> или /d20 enchant <ID>
+    usage: /d20 give <игрок> [new|old], /d20 cheat <1…20> или /d20 enchant <ID> [new|old]
 
   f8:
     description: Меню дополнительных возможностей F8
