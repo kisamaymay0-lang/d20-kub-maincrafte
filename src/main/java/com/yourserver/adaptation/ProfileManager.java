@@ -165,6 +165,11 @@ public final class ProfileManager implements Listener, CommandExecutor, TabCompl
     private volatile CosmeticPackCatalog cosmeticPacks;
     private volatile PrefixCatalog prefixes;
     private volatile CosmeticCatalog cosmetics;
+
+    /** Каталог косметики для меню /f8 (null, пока профиль не загрузился). */
+    CosmeticCatalog cosmeticCatalog() {
+        return cosmetics;
+    }
     /** Папка с паками префиксов: plugins/f8-plugin/content/prefixpacks/. */
     private final Path packFolder;
     private volatile PrefixPackCatalog packs;

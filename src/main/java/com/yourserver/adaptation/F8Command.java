@@ -27,7 +27,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 public class F8Command implements CommandExecutor, Listener, org.bukkit.command.TabCompleter {
 
@@ -40,6 +42,26 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     private static final String ITEM_TITLE = "§8Новые предметы";
     private static final String DRINK_TITLE = "§8Напитки";
     private static final String CASSETTE_TITLE = "§8Кассеты";
+    private static final String ALL_TITLE = "§8Все предметы";
+    /** Страница «все предметы»: текущая страница у каждого игрока. */
+    private final Map<UUID, Integer> allPages = new HashMap<>();
+    /** Слоты каталога на странице «все предметы» (внутренние, без рамки). */
+    private static final int[] ALL_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+    };
+    /**
+     * Предметы, которых нет в быстрых каталогах: книги чар (оба броска),
+     * блоки смолы во всех стадиях, панель АПВШ, плакаты, полный кувшин.
+     * Остальные подмешиваются из ITEM_CATALOG, напитков, кассет и косметики.
+     */
+    static final List<String> ALL_EXTRA = List.of(
+            "adaptation_1", "adaptation_2", "adaptation_3", "d20", "d20_old", "rollback_totem",
+            "copper_note_1", "copper_note_2", "copper_note_3", "copper_note_4",
+            "resin_plain", "resin_sealed", "resin_loot", "resin_clump",
+            "apvsh", "apvsh_pane", "jug_filled", "poster_1", "poster_2");
     /** Ключи, которые плагин просит у пака: их и проверяем по /f8 sound. */
     static final String[] TEST_SOUND_KEYS = {"f8resurs:pet-talking1", "f8resurs:pet-talking2"};
 
@@ -213,43 +235,56 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     }
 
     private void openMainMenu(Player player) {
-        Inventory inventory = Bukkit.createInventory(
-                null,
-                27,
-                MAIN_TITLE
-        );
-
+        Inventory inventory = Bukkit.createInventory(null, 54, MAIN_TITLE);
         fill(inventory);
 
-        inventory.setItem(
-                10,
-                createMenuItem(
-                        Material.ENCHANTED_BOOK,
-                        "§bНовые чарки",
-                        List.of("§7Новые зачарования"),
-                        "enchants"
-                )
-        );
+        inventory.setItem(4, createMenuItem(
+                Material.BOOK,
+                "§6§lМеню плагина F8",
+                List.of("§7Категории ниже. Броски без меню: /d20 give|enchant"),
+                null));
 
-        inventory.setItem(
-                13,
-                createMenuItem(
-                        Material.NOTE_BLOCK,
-                        "§6Новые блоки",
-                        List.of("§7Новые блоки"),
-                        "blocks"
-                )
-        );
+        inventory.setItem(10, createMenuItem(
+                Material.ENCHANTED_BOOK,
+                "§bЧарки",
+                List.of("§7Адаптация I–III", "§7Бросок I (новый) и Бросок old", "§7Тотем отката"),
+                "enchants"));
 
-        inventory.setItem(
-                16,
-                createMenuItem(
-                        Material.POTION,
-                        "§bНовые предметы",
-                        List.of("§7Новые предметы"),
-                        "items"
-                )
-        );
+        inventory.setItem(12, createMenuItem(
+                Material.NOTE_BLOCK,
+                "§6Блоки",
+                List.of("§7Медный нотный блок, смола, АПВШ"),
+                "blocks"));
+
+        inventory.setItem(14, createMenuItem(
+                Material.CHEST,
+                "§bПредметы",
+                List.of("§7Колбы, икра, кувшин, сигареты, шейкер…"),
+                "items"));
+
+        inventory.setItem(16, createMenuItem(
+                Material.POTION,
+                "§eНапитки",
+                List.of("§7Все напитки плагина"),
+                "drinks"));
+
+        inventory.setItem(20, createMenuItem(
+                Material.PAPER,
+                "§dКассеты",
+                List.of("§7Чистые кассеты — по одной на цвет"),
+                "cassettes"));
+
+        inventory.setItem(22, createMenuItem(
+                Material.COMPASS,
+                "§aВсе предметы плагина",
+                List.of("§7Полный каталог с листалкой:", "§7чарки, блоки, напитки,", "§7кассеты, плакаты, косметика"),
+                "all_items"));
+
+        inventory.setItem(24, createMenuItem(
+                Material.PAPER,
+                "§fПлакаты",
+                List.of("§7Переименованная бумага:", "§f«Не курить 1» и «Не курить 2»"),
+                "posters"));
 
         player.openInventory(inventory);
     }
@@ -291,7 +326,17 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 16,
                 createEnchantmentBook(
                         "Бросок I",
-                        "d20"
+                        "d20",
+                        "§7Новый: кубик крутится с крита, число — в титле"
+                )
+        );
+
+        inventory.setItem(
+                18,
+                createEnchantmentBook(
+                        "Бросок old",
+                        "d20_old",
+                        "§7Старый: прокрутка в боссбаре, как раньше"
                 )
         );
 
@@ -512,9 +557,155 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         player.openInventory(inventory);
     }
 
+    /** Чистые кассеты для каталога: пустая + по одной на цвет красителя. */
+    static List<String> cassetteCatalogIds() {
+        List<String> ids = new ArrayList<>();
+        ids.add("cassette");
+        for (org.bukkit.DyeColor color : org.bukkit.DyeColor.values()) {
+            ids.add("cassette_" + color.name().toLowerCase(java.util.Locale.ROOT));
+        }
+        return ids;
+    }
+
+    /** Ид косметики в общем каталоге — по одному на предмет каталога профиля. */
+    private List<String> cosmeticIds() {
+        List<String> ids = new ArrayList<>();
+        var manager = plugin.profileManager();
+        CosmeticCatalog catalog = manager == null ? null : manager.cosmeticCatalog();
+        if (catalog != null) {
+            for (CosmeticCatalog.Cosmetic cosmetic : catalog.list()) {
+                ids.add("cosmetic:" + cosmetic.id());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Полный каталог «всех предметов плагина»: чарки и блоки сверху, дальше
+     * привычные предметы, напитки, кассеты и косметика. Порядок стабилен —
+     * по нему считается страница в {@link #openAllItemsAt}.
+     */
+    static List<String> allItemIds(List<String> drinkIds, List<String> cosmetic) {
+        List<String> ids = new ArrayList<>(ALL_EXTRA);
+        for (String id : ITEM_CATALOG) if (!ids.contains(id)) ids.add(id);
+        for (String id : drinkIds) if (!ids.contains(id)) ids.add(id);
+        for (String id : cassetteCatalogIds()) if (!ids.contains(id)) ids.add(id);
+        for (String id : cosmetic) if (!ids.contains(id)) ids.add(id);
+        return ids;
+    }
+
+    /** Настоящий предмет по ид общего каталога (без меню-метки). */
+    private ItemStack allItem(String id) {
+        switch (id) {
+            case "adaptation_1": return createAdaptationBook(1);
+            case "adaptation_2": return createAdaptationBook(2);
+            case "adaptation_3": return createAdaptationBook(3);
+            case "d20": return createD20Book(DiceRules.Variant.NEW);
+            case "d20_old": return createD20Book(DiceRules.Variant.OLD);
+            case "rollback_totem": return rollbackListener.createRollbackTotem();
+            case "copper_note_1": case "copper_note_2": case "copper_note_3": case "copper_note_4":
+                return copperBlockListener.createCopperBlockItem(id.charAt(id.length() - 1) - '0', false);
+            case "resin_plain": return plugin.resin.item(false);
+            case "resin_sealed": return plugin.resin.item(true);
+            case "resin_loot": return plugin.resin.revealedBlock();
+            case "resin_clump": return new ItemStack(Material.RESIN_CLUMP);
+            case "apvsh": return apvsh != null ? apvsh.createApvshBlockItem() : new ItemStack(Material.PAPER);
+            case "apvsh_pane": return Apvsh.createPane();
+            case "jug_filled": return ancientJug.create(5, AncientJug.WATER_KIND, null, null);
+            case "poster_1": return poster("Не курить 1");
+            case "poster_2": return poster("Не курить 2");
+            case "cassette": return Cassette.create(null);
+            default:
+                if (ITEM_CATALOG.contains(id)) return catalogItem(id);
+                if (id.startsWith("drink_")) return drinkItem(id);
+                if (id.startsWith("cassette_")) {
+                    String color = id.substring("cassette_".length()).toUpperCase(java.util.Locale.ROOT);
+                    return Cassette.create(org.bukkit.DyeColor.valueOf(color));
+                }
+                if (id.startsWith("cosmetic:")) {
+                    String wanted = id.substring("cosmetic:".length());
+                    var manager = plugin.profileManager();
+                    CosmeticCatalog catalog = manager == null ? null : manager.cosmeticCatalog();
+                    if (catalog != null) {
+                        for (CosmeticCatalog.Cosmetic cosmetic : catalog.list()) {
+                            if (cosmetic.id().equals(wanted)) return Cosmetics.item(plugin, cosmetic);
+                        }
+                    }
+                    return new ItemStack(Material.PAPER);
+                }
+                throw new IllegalArgumentException("Неизвестный предмет каталога: " + id);
+        }
+    }
+
+    /** Плакат: переименованная бумага, модель подставляет PaintingListener. */
+    private static ItemStack poster(String name) {
+        ItemStack paper = new ItemStack(Material.PAPER);
+        ItemMeta meta = paper.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(name);
+            paper.setItemMeta(meta);
+        }
+        PaintingListener.updatePaintingModel(paper);
+        return paper;
+    }
+
+    /** Страница «все предметы», где лежит предмет с этим ид. */
+    private void openAllItemsAt(Player player, String id) {
+        int index = allItemIds(drinkCatalog(), cosmeticIds()).indexOf(id);
+        openAllItems(player, index >= 0 ? index / ALL_SLOTS.length : 0);
+    }
+
+    /** Общий каталог со всеми предметами плагина и листалкой внизу. */
+    private void openAllItems(Player player, int page) {
+        List<String> ids = allItemIds(drinkCatalog(), cosmeticIds());
+        int pages = Math.max(1, (ids.size() + ALL_SLOTS.length - 1) / ALL_SLOTS.length);
+        int current = Math.max(0, Math.min(page, pages - 1));
+        allPages.put(player.getUniqueId(), current);
+
+        Inventory inventory = Bukkit.createInventory(null, 54, ALL_TITLE);
+        fill(inventory);
+        inventory.setItem(4, createMenuItem(
+                Material.PAPER,
+                "§fСтраница " + (current + 1) + " из " + pages,
+                List.of("§7Всего предметов плагина: " + ids.size()),
+                null));
+
+        int from = current * ALL_SLOTS.length;
+        for (int i = 0; i < ALL_SLOTS.length && from + i < ids.size(); i++) {
+            String id = ids.get(from + i);
+            ItemStack shown;
+            try {
+                shown = allItem(id);
+            } catch (RuntimeException error) {
+                shown = new ItemStack(Material.BARRIER);
+            }
+            inventory.setItem(ALL_SLOTS[i], createTaggedItem(shown, "all:" + id));
+        }
+
+        if (current > 0) {
+            inventory.setItem(45, createMenuItem(
+                    Material.ARROW, "§7Назад", Collections.emptyList(), "all_prev"));
+        }
+        inventory.setItem(49, createMenuItem(
+                Material.ARROW, "§7В меню", Collections.emptyList(), "back"));
+        if (current < pages - 1) {
+            inventory.setItem(53, createMenuItem(
+                    Material.ARROW, "§7Вперёд", Collections.emptyList(), "all_next"));
+        }
+        player.openInventory(inventory);
+    }
+
     private ItemStack createEnchantmentBook(
             String enchantment,
             String id
+    ) {
+        return createEnchantmentBook(enchantment, id, null);
+    }
+
+    private ItemStack createEnchantmentBook(
+            String enchantment,
+            String id,
+            String hint
     ) {
         ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
 
@@ -525,11 +716,9 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         }
 
         meta.setDisplayName("§bЧародейская книга");
-        meta.setLore(
-                Collections.singletonList(
-                        "§d" + enchantment
-                )
-        );
+        meta.setLore(hint == null
+                ? Collections.singletonList("§d" + enchantment)
+                : List.of("§d" + enchantment, hint));
         meta.setEnchantmentGlintOverride(true);
 
         meta.getPersistentDataContainer().set(
@@ -849,7 +1038,8 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 && !title.equals(BLOCK_TITLE)
                 && !title.equals(ITEM_TITLE)
                 && !title.equals(DRINK_TITLE)
-                && !title.equals(CASSETTE_TITLE)) {
+                && !title.equals(CASSETTE_TITLE)
+                && !title.equals(ALL_TITLE)) {
             return;
         }
 
@@ -883,6 +1073,41 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             }
             if ("back_items".equals(getId(clicked))) {
                 openItemMenu(player);
+            }
+            return;
+        }
+
+        if (title.equals(ALL_TITLE)) {
+            if (!player.hasPermission("f8.admin")) return;
+            String aid = getId(clicked);
+            if (aid == null) return;
+            UUID uuid = player.getUniqueId();
+            if ("all_prev".equals(aid)) {
+                openAllItems(player, allPages.getOrDefault(uuid, 0) - 1);
+                return;
+            }
+            if ("all_next".equals(aid)) {
+                openAllItems(player, allPages.getOrDefault(uuid, 0) + 1);
+                return;
+            }
+            if ("back".equals(aid)) {
+                openMainMenu(player);
+                return;
+            }
+            if (aid.startsWith("all:")) {
+                String itemId = aid.substring(4);
+                Inventory source = event.getView().getTopInventory();
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (player.isOnline() && player.hasPermission("f8.admin")
+                            && player.getOpenInventory().getTopInventory() == source) {
+                        try {
+                            giveItem(player, allItem(itemId)); // Настоящий предмет, без метки кнопки меню.
+                        } catch (RuntimeException error) {
+                            player.sendMessage("§cНе удалось выдать предмет.");
+                        }
+                        player.closeInventory();
+                    }
+                });
             }
             return;
         }
@@ -926,6 +1151,10 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
 
             case "drinks" -> openDrinkMenu(player);
 
+            case "all_items" -> openAllItems(player, 0);
+
+            case "posters" -> openAllItemsAt(player, "poster_1");
+
             case "cassettes" -> openCassetteMenu(player);
 
             case "back_items" -> openItemMenu(player);
@@ -959,7 +1188,15 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
             case "d20" -> {
                 giveItem(
                         player,
-                        createD20Book()
+                        createD20Book(DiceRules.Variant.NEW)
+                );
+                player.closeInventory();
+            }
+
+            case "d20_old" -> {
+                giveItem(
+                        player,
+                        createD20Book(DiceRules.Variant.OLD)
                 );
                 player.closeInventory();
             }
@@ -1026,7 +1263,9 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
                 || title.equals(ENCHANT_TITLE)
                 || title.equals(BLOCK_TITLE)
                 || title.equals(ITEM_TITLE)
-                || title.equals(DRINK_TITLE)) {
+                || title.equals(DRINK_TITLE)
+                || title.equals(CASSETTE_TITLE)
+                || title.equals(ALL_TITLE)) {
             event.setCancelled(true);
         }
     }
@@ -1064,6 +1303,11 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
     }
 
     private ItemStack createD20Book() {
+        return createD20Book(DiceRules.Variant.NEW);
+    }
+
+    /** Книга броска: лор «Бросок I» — новый вид, «Бросок old» — старый. */
+    private ItemStack createD20Book(DiceRules.Variant variant) {
         ItemStack book = new ItemStack(
                 Material.ENCHANTED_BOOK
         );
@@ -1075,13 +1319,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         }
 
         meta.setDisplayName("§bЧародейская книга");
-
-        meta.setLore(
-                Collections.singletonList(
-                        "§dБросок I"
-                )
-        );
-
+        meta.setLore(Collections.singletonList(DiceRollListener.loreLine(variant)));
         meta.setEnchantmentGlintOverride(true);
 
         book.setItemMeta(meta);

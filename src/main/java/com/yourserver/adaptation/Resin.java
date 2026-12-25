@@ -105,6 +105,11 @@ final class Resin implements Listener {
         return item(sealed ? HIDDEN : BASE);
     }
 
+    /** Раскрытая странная смола (для меню /f8). */
+    ItemStack revealedBlock() {
+        return item(FULL);
+    }
+
     private NamespacedKey marker(Block b) {
         return new NamespacedKey(plugin, "resin_" + (b.getX() & 15) + "_" + b.getY() + "_" + (b.getZ() & 15));
     }

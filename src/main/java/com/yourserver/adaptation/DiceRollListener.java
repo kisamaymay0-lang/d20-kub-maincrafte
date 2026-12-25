@@ -63,7 +63,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, Integer> newValues = new HashMap<>();
     private final Map<UUID, BukkitTask> newTasks = new HashMap<>();
 
-    private static String loreLine(DiceRules.Variant variant) {
+    static String loreLine(DiceRules.Variant variant) {
         return variant == DiceRules.Variant.OLD ? CHAR_LORE_OLD : CHAR_LORE_NEW;
     }
 
