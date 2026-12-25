@@ -57,4 +57,43 @@ final class DiceRules {
     static boolean needsVanillaCrit(String materialName) {
         return materialName.endsWith("_SWORD") || materialName.endsWith("_AXE");
     }
+
+    /** Множитель урона по выпавшему числу (тот же стол эффектов, что раньше). */
+    static double multiplier(int roll) {
+        if (roll <= 5) return 0.5;
+        if (roll <= 9) return 0.75;
+        if (roll <= 13) return 1.5;
+        if (roll <= 17) return 2.0;
+        if (roll <= 19) return 2.5;
+        return 4.0;
+    }
+
+    /** Очки удачи за сырую кость: 1–5 → +2, 6–10 → +1, дальше пусто. */
+    static int luckGain(int rawRoll) {
+        if (rawRoll <= 5) return 2;
+        if (rawRoll <= 10) return 1;
+        return 0;
+    }
+
+    /** Итоговое число с пулом удачи (пул не тратится, значение не выше 20). */
+    static int effectiveRoll(int rawRoll, int luck) {
+        return Math.clamp(rawRoll + luck, 1, 20);
+    }
+
+    /**
+     * Сколько кубов крутить в следующий раз после траты готового броска.
+     * Комбо только у меча и топора: 1 → 2 → 3 → снова 1. Трата не-критом
+     * или любое попадание другим оружием цепочку не наращивает.
+     */
+    static int diceForNextRoll(int rolledDice, boolean spentByCrit, boolean critWeapon) {
+        if (!critWeapon || !spentByCrit) return 1;
+        return rolledDice >= 3 ? 1 : rolledDice + 1;
+    }
+
+    /** Задержка эхо-куба от траты: второй +1 секунда, третий +3 секунды. */
+    static long echoDelayTicks(int dieIndex) {
+        if (dieIndex <= 0) return 0;
+        if (dieIndex == 1) return 20;
+        return 60;
+    }
 }

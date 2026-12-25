@@ -3,8 +3,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_1.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue201"
       ]
@@ -12,8 +12,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_2.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue202"
       ]
@@ -21,8 +21,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_3.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue203"
       ]
@@ -30,8 +30,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_4.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue204"
       ]
@@ -39,8 +39,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_5.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue205"
       ]
@@ -48,8 +48,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_6.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue206"
       ]
@@ -57,8 +57,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_7.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue207"
       ]
@@ -66,8 +66,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_8.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue208"
       ]
@@ -75,8 +75,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_9.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue209"
       ]
@@ -84,8 +84,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_10.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20a"
       ]
@@ -93,8 +93,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_11.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20b"
       ]
@@ -102,8 +102,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_12.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20c"
       ]
@@ -111,8 +111,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_13.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20d"
       ]
@@ -120,8 +120,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_14.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20e"
       ]
@@ -129,8 +129,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_15.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue20f"
       ]
@@ -138,8 +138,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_16.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue210"
       ]
@@ -147,8 +147,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_17.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue211"
       ]
@@ -156,8 +156,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_18.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue212"
       ]
@@ -165,8 +165,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_19.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue213"
       ]
@@ -174,8 +174,8 @@
     {
       "type": "bitmap",
       "file": "f8resurs:gui/dice/dice_20.png",
-      "height": 24,
-      "ascent": 24,
+      "height": 12,
+      "ascent": 12,
       "chars": [
         "\ue214"
       ]

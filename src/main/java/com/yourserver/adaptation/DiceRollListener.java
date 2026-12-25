@@ -57,10 +57,18 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private static final int CHEAT_COOLDOWN_SECONDS = 5;
 
     // Новый бросок: крутка в титле сразу от крита, готовый результат - 5 секунд на удар.
-    private static final int NEW_ROLL_TICKS = 30;
+    private static final int NEW_ROLL_TICKS = 8;
     private static final int NEW_READY_TICKS = 100;
     private final Map<UUID, DiceRules.Phase> newPhases = new HashMap<>();
-    private final Map<UUID, Integer> newValues = new HashMap<>();
+    /** Скрытый пул удачи: копится с низких костей, каждое очко +1 к числу. */
+    private final Map<UUID, Integer> newLuck = new HashMap<>();
+    /** Сколько кубов в следующем комбо-прокруте (отсутствует — один). */
+    private final Map<UUID, Integer> newNextDice = new HashMap<>();
+    /** Итоговые значения текущего готового броска, по порядку костей. */
+    private final Map<UUID, List<Integer>> newRollValues = new HashMap<>();
+    private final Map<UUID, Integer> newRolledDice = new HashMap<>();
+    /** Жертвы наших же эхо-кубов: их урон не должен заново крутить бросок. */
+    private final Set<UUID> echoing = new HashSet<>();
     private final Map<UUID, BukkitTask> newTasks = new HashMap<>();
     /** Заряд атаки в прошлом тике: ванилла обнуляет его до события урона. */
     private final Map<UUID, Float> attackReady = new HashMap<>();
@@ -420,28 +428,34 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
         UUID uuid = attacker.getUniqueId();
 
+        // Наш собственный эхо-куб попал по жертве — это уже просчитанный урон,
+        // новый прокрут от него не запускаем и готовое не тратим.
+        if (echoing.contains(event.getEntity().getUniqueId())) return;
+
         if (variant == DiceRules.Variant.NEW) {
             DiceRules.Phase phase = newPhases.get(uuid);
-            switch (DiceRules.onHit(DiceRules.Variant.NEW, phase, countsAsCrit(attacker, hand))) {
+            DiceRules.Action action = DiceRules.onHit(DiceRules.Variant.NEW, phase, countsAsCrit(attacker, hand));
+            switch (action) {
                 case IGNORE -> {
                     return;
                 }
                 case START_ROLL -> {
-                    startNewRoll(attacker);
+                    startNewRoll(attacker, newNextDice.getOrDefault(uuid, 1));
                     return;
                 }
-                case SPEND -> {
-                    int roll = newValues.getOrDefault(uuid, 0);
+                case SPEND, SPEND_AND_REROLL -> {
+                    boolean critSpent = action == DiceRules.Action.SPEND_AND_REROLL;
+                    List<Integer> values = new ArrayList<>(newRollValues.getOrDefault(uuid, List.of()));
+                    int rolled = newRolledDice.getOrDefault(uuid, values.size());
+                    double baseDamage = event.getDamage();
                     cleanupNew(uuid);
-                    if (roll > 0) applyDiceEffects(attacker, event, roll);
-                    return;
-                }
-                case SPEND_AND_REROLL -> {
-                    int roll = newValues.getOrDefault(uuid, 0);
-                    cleanupNew(uuid);
-                    if (roll > 0) applyDiceEffects(attacker, event, roll);
-                    // Потратили критом — кубик сразу заново.
-                    startNewRoll(attacker);
+                    if (!values.isEmpty()) applyNewSpend(attacker, event, baseDamage, values);
+                    // Комбо: трата критом наращивает кубы (1→2→3→1), меч и топор только.
+                    boolean critWeapon = DiceRules.needsVanillaCrit(hand.getType().name());
+                    int next = DiceRules.diceForNextRoll(rolled, critSpent, critWeapon);
+                    if (next <= 1) newNextDice.remove(uuid);
+                    else newNextDice.put(uuid, next);
+                    if (critSpent) startNewRoll(attacker, next);
                     return;
                 }
             }
@@ -470,10 +484,14 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
         ItemStack newHand = player.getInventory().getItem(event.getNewSlot());
 
+        // Удача копится только пока слот не меняется.
+        if (newPhases.containsKey(uuid) || newLuck.containsKey(uuid)
+                || variantOf(player.getInventory().getItem(event.getPreviousSlot())) == DiceRules.Variant.NEW) {
+            resetNewChain(uuid);
+        }
         if (newPhases.containsKey(uuid)) {
             if (variantOf(newHand) != DiceRules.Variant.NEW) {
                 cleanupNew(uuid);
-                player.sendMessage(ChatColor.RED + "Бафф чара \"Бросок I\" был отменен, так как вы сменили предмет в руке!");
             }
         }
 
@@ -568,14 +586,20 @@ public class DiceRollListener implements Listener, CommandExecutor {
         rollingTasks.put(uuid, task);
     }
 
-    // ===== НОВЫЙ БРОСОК: число крутится сразу в титлбаре (глиф шрифта f8resurs:dice) =====
-    private void showDiceTitle(Player player, boolean rolling, int face) {
-        Component dice = Component.text(String.valueOf((char) (0xe200 + face))).font(Key.key("f8resurs", "dice"));
-        Component subtitle = rolling
-                ? Component.text("Крутится…", NamedTextColor.GOLD)
-                : Component.text("Выпало: " + face + " — следующий удар!", NamedTextColor.YELLOW);
-        player.showTitle(Title.title(dice, subtitle,
+    // ===== НОВЫЙ БРОСОК: кубики крутятся в титле (глифы шрифта f8resurs:dice), без текста =====
+    private void showDiceTitle(Player player, List<Integer> faces) {
+        StringBuilder glyphs = new StringBuilder();
+        for (int face : faces) glyphs.append((char) (0xe200 + face));
+        Component dice = Component.text(glyphs.toString()).font(Key.key("f8resurs", "dice"));
+        player.showTitle(Title.title(dice, Component.empty(),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(400), Duration.ZERO)));
+    }
+
+    private List<Integer> spinningFaces(List<Integer> landed, boolean spinning) {
+        if (!spinning) return landed;
+        List<Integer> faces = new ArrayList<>(landed);
+        faces.add(ThreadLocalRandom.current().nextInt(1, 21));
+        return faces;
     }
 
     /** Ванильный крит: падение, не на земле, полный заряд атаки, без слепоты/лестниц/воды/ездока. */
@@ -602,54 +626,68 @@ public class DiceRollListener implements Listener, CommandExecutor {
         return isVanillaCrit(attacker);
     }
 
-    private void startNewRoll(Player player) {
+    private void startNewRoll(Player player, int diceCount) {
         UUID uuid = player.getUniqueId();
         cleanupNew(uuid);
+        newNextDice.remove(uuid);
         newPhases.put(uuid, DiceRules.Phase.ROLLING);
-        // Число начинает крутиться сразу же, в титлбаре.
-        showDiceTitle(player, true, ThreadLocalRandom.current().nextInt(1, 21));
+        List<Integer> landed = new ArrayList<>();
+        newRollValues.put(uuid, landed);
+        int dice = Math.max(1, diceCount);
+        newRolledDice.put(uuid, dice);
+        showDiceTitle(player, spinningFaces(landed, true));
 
         BukkitTask task = new BukkitRunnable() {
-            int ticks = NEW_ROLL_TICKS;
+            int spinTicks = NEW_ROLL_TICKS;
+            int readyTicks = NEW_READY_TICKS;
 
             @Override
             public void run() {
                 if (!player.isOnline()
                         || variantOf(player.getInventory().getItemInMainHand()) != DiceRules.Variant.NEW) {
                     cleanupNew(uuid);
+                    resetNewChain(uuid);
                     return;
                 }
                 if (newPhases.get(uuid) == DiceRules.Phase.ROLLING) {
-                    ticks -= 2;
-                    if (ticks <= 0) {
-                        int finalRoll;
-                        if (activeCheaters.containsKey(uuid)) {
-                            finalRoll = activeCheaters.remove(uuid);
-                        } else {
-                            finalRoll = ThreadLocalRandom.current().nextInt(1, 21);
+                    spinTicks -= 2;
+                    if (spinTicks <= 0) {
+                        int raw = activeCheaters.containsKey(uuid)
+                                ? activeCheaters.remove(uuid)
+                                : ThreadLocalRandom.current().nextInt(1, 21);
+                        int luck = newLuck.getOrDefault(uuid, 0);
+                        int effective = DiceRules.effectiveRoll(raw, luck);
+                        landed.add(effective);
+                        if (effective == 20) {
+                            newLuck.remove(uuid);
+                        } else if (DiceRules.luckGain(raw) > 0) {
+                            newLuck.put(uuid, luck + DiceRules.luckGain(raw));
                         }
-                        newValues.put(uuid, finalRoll);
-                        newPhases.put(uuid, DiceRules.Phase.READY);
-                        ticks = NEW_READY_TICKS;
-                        showDiceTitle(player, false, finalRoll);
-                        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                        if (landed.size() >= dice) {
+                            newPhases.put(uuid, DiceRules.Phase.READY);
+                            showDiceTitle(player, landed);
+                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                        } else {
+                            // Следующий куб комбо крутится сразу за предыдущим.
+                            spinTicks = NEW_ROLL_TICKS;
+                            showDiceTitle(player, spinningFaces(landed, true));
+                        }
                         return;
                     }
-                    showDiceTitle(player, true, ThreadLocalRandom.current().nextInt(1, 21));
-                    if (ticks % 4 == 0) {
+                    showDiceTitle(player, spinningFaces(landed, true));
+                    if (spinTicks % 4 == 0) {
                         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
                     }
                     return;
                 }
-                // READY: показываем выпавшее число, ждём удар 5 секунд.
-                ticks -= 2;
-                if (ticks <= 0) {
+                // READY: показываем выпавшие кубы, ждём удар 5 секунд.
+                readyTicks -= 2;
+                if (readyTicks <= 0) {
                     cleanupNew(uuid);
-                    player.sendMessage(ChatColor.RED + "Время для удара истекло!");
+                    resetNewChain(uuid);
                     return;
                 }
-                Integer value = newValues.get(uuid);
-                if (value != null) showDiceTitle(player, false, value);
+                showDiceTitle(player, landed);
             }
         }.runTaskTimer(plugin, 2L, 2L);
         newTasks.put(uuid, task);
@@ -657,11 +695,141 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
     private void cleanupNew(UUID uuid) {
         newPhases.remove(uuid);
-        newValues.remove(uuid);
+        newRollValues.remove(uuid);
+        newRolledDice.remove(uuid);
         BukkitTask task = newTasks.remove(uuid);
         if (task != null) task.cancel();
         Player player = Bukkit.getPlayer(uuid);
         if (player != null && player.isOnline()) player.clearTitle();
+    }
+
+    /** Удача и комбо-цепочка живут только пока оружие в руке и слот не менялся. */
+    private void resetNewChain(UUID uuid) {
+        newLuck.remove(uuid);
+        newNextDice.remove(uuid);
+    }
+
+    // ===== НОВЫЙ БРОСОК: трата готовых кубов (первый сразу, эхо — +1 и +3 секунды) =====
+    private void applyNewSpend(Player attacker, EntityDamageByEntityEvent event, double baseDamage, List<Integer> values) {
+        if (!(event.getEntity() instanceof LivingEntity victim)) return;
+        int first = values.get(0);
+        if (first == 1) {
+            event.setCancelled(true);
+            newFailEffects(attacker, victim);
+        } else {
+            event.setDamage(baseDamage * DiceRules.multiplier(first));
+            newHitEffects(attacker, victim, first);
+        }
+        UUID victimId = victim.getUniqueId();
+        for (int i = 1; i < values.size(); i++) {
+            int roll = values.get(i);
+            plugin.getServer().getScheduler().runTaskLater(plugin,
+                    () -> applyEcho(attacker, victimId, baseDamage, roll),
+                    DiceRules.echoDelayTicks(i));
+        }
+    }
+
+    /** Эхо-куб: заново наносит исходный урон хита, умноженный своим значением. */
+    private void applyEcho(Player attacker, UUID victimId, double baseDamage, int roll) {
+        var entity = Bukkit.getEntity(victimId);
+        if (!(entity instanceof LivingEntity victim) || victim.isDead() || !victim.isValid()) return;
+        if (roll == 1) {
+            victim.getWorld().spawnParticle(Particle.LARGE_SMOKE, victim.getLocation().add(0, 1, 0), 30, .3, .4, .3, .02);
+            return;
+        }
+        if (attacker.isOnline()) newHitEffects(attacker, victim, roll);
+        echoing.add(victimId);
+        try {
+            victim.damage(baseDamage * DiceRules.multiplier(roll), attacker);
+        } catch (RuntimeException ignored) {
+        } finally {
+            echoing.remove(victimId);
+        }
+    }
+
+    /** Спец-эффекты нового броска по числу (без сообщений в чат). */
+    private void newHitEffects(Player attacker, LivingEntity victim, int roll) {
+        if (roll == 20 && victim instanceof Player victimPlayer && adaptationPlugin != null) {
+            adaptationPlugin.breakAdaptation(victimPlayer);
+        }
+        Sound hitSound;
+        Particle particle;
+        int particleCount;
+        if (roll <= 5) {
+            hitSound = Sound.ENTITY_SLIME_ATTACK;
+            particle = Particle.ASH;
+            particleCount = 65;
+        } else if (roll <= 9) {
+            hitSound = Sound.ITEM_SHIELD_BLOCK;
+            particle = Particle.WHITE_SMOKE;
+            particleCount = 50;
+        } else if (roll <= 13) {
+            hitSound = Sound.BLOCK_ANVIL_PLACE;
+            particle = Particle.CRIT;
+            particleCount = 18;
+        } else if (roll <= 17) {
+            hitSound = Sound.ITEM_SHIELD_BREAK;
+            particle = Particle.LAVA;
+            particleCount = 20;
+            attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 1f, 1.2f);
+        } else if (roll <= 19) {
+            hitSound = Sound.ENTITY_DRAGON_FIREBALL_EXPLODE;
+            particle = Particle.FLAME;
+            particleCount = 30;
+        } else {
+            hitSound = Sound.ENTITY_LIGHTNING_BOLT_THUNDER;
+            particle = Particle.SOUL_FIRE_FLAME;
+            particleCount = 45;
+            attacker.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1));
+            attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.1f);
+            attacker.getWorld().playSound(attacker.getLocation(), Sound.BLOCK_BELL_USE, 0.5f, 1.6f);
+            victim.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, victim.getLocation().add(0, 1, 0), 45, .4, .6, .4, .05);
+            victim.getWorld().spawnParticle(Particle.LAVA, victim.getLocation().add(0, 1, 0), 35, .3, .5, .3, .1);
+            Vector launchDirection = victim.getLocation().toVector().subtract(attacker.getLocation().toVector());
+            if (launchDirection.lengthSquared() == 0) {
+                launchDirection = new Vector(1, 0, 0);
+            } else {
+                launchDirection.normalize();
+            }
+            launchDirection.setY(1.25);
+            launchDirection.setX(launchDirection.getX() * 1.1);
+            launchDirection.setZ(launchDirection.getZ() * 1.1);
+            final Vector finalVector = launchDirection.clone();
+            final LivingEntity finalVictim = victim;
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (!finalVictim.isDead()) {
+                    finalVictim.setVelocity(new Vector(0, 0, 0));
+                    finalVictim.setVelocity(finalVector);
+                }
+            }, 1L);
+            new BukkitRunnable() {
+                int timer = 30;
+                @Override
+                public void run() {
+                    if (finalVictim.isDead() || timer <= 0 || finalVictim.isOnGround()) {
+                        this.cancel();
+                        return;
+                    }
+                    finalVictim.getWorld().spawnParticle(Particle.EXPLOSION, finalVictim.getLocation().add(0, .8, 0), 2, .1, .1, .1, 0);
+                    timer -= 2;
+                }
+            }.runTaskTimer(plugin, 2L, 2L);
+        }
+        attacker.getWorld().playSound(attacker.getLocation(), hitSound, 1f, 1.2f);
+        victim.getWorld().spawnParticle(particle, victim.getLocation().add(0, 1, 0), particleCount, .4, .5, .4, .05);
+        if (roll >= 18) {
+            victim.setFireTicks(60);
+        }
+    }
+
+    /** Критический провал нового броска (без сообщений в чат). */
+    private void newFailEffects(Player attacker, LivingEntity victim) {
+        attacker.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
+        attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1f, 1.2f);
+        attacker.getWorld().playSound(attacker.getLocation(), Sound.ITEM_SHIELD_BREAK, 0.8f, 0.7f);
+        attacker.getWorld().playSound(attacker.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.6f, 1.5f);
+        victim.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, victim.getLocation().add(0, 1, 0), 2, .1, .1, .1, 0);
+        victim.getWorld().spawnParticle(Particle.LARGE_SMOKE, victim.getLocation().add(0, 1, 0), 85, .5, .6, .5, .03);
     }
 
     private void applyDiceEffects(Player attacker, EntityDamageByEntityEvent event, int roll) {
@@ -822,6 +990,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         cleanup(event.getPlayer().getUniqueId());
         cleanupNew(event.getPlayer().getUniqueId());
         attackReady.remove(event.getPlayer().getUniqueId());
+        resetNewChain(event.getPlayer().getUniqueId());
         activeCheaters.remove(event.getPlayer().getUniqueId());
         cheatCooldowns.remove(event.getPlayer().getUniqueId());
     }
@@ -838,6 +1007,10 @@ public class DiceRollListener implements Listener, CommandExecutor {
             readyTask = null;
         }
         attackReady.clear();
+        for (UUID uuid : new ArrayList<>(newLuck.keySet())) {
+            resetNewChain(uuid);
+        }
+        echoing.clear();
         activeCheaters.clear();
         cheatCooldowns.clear();
     }

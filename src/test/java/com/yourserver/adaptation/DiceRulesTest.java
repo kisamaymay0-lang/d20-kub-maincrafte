@@ -55,18 +55,42 @@ final class DiceRulesTest {
 
     @Test
     void мечИТопорНуждаетсяВВанильномКритеОстальноеНет() {
-        assertTruePublic(DiceRules.needsVanillaCrit("DIAMOND_SWORD"));
-        assertTruePublic(DiceRules.needsVanillaCrit("WOODEN_AXE"));
-        assertFalsePublic(DiceRules.needsVanillaCrit("TRIDENT"));
-        assertFalsePublic(DiceRules.needsVanillaCrit("IRON_PICKAXE"));
-        assertFalsePublic(DiceRules.needsVanillaCrit("MACE"));
+        assertTrue(DiceRules.needsVanillaCrit("DIAMOND_SWORD"));
+        assertTrue(DiceRules.needsVanillaCrit("WOODEN_AXE"));
+        assertTrue(DiceRules.needsVanillaCrit("NETHERITE_SWORD"));
+        assertFalse(DiceRules.needsVanillaCrit("TRIDENT"));
+        assertFalse(DiceRules.needsVanillaCrit("IRON_PICKAXE"));
+        assertFalse(DiceRules.needsVanillaCrit("MACE"));
     }
 
-    private static void assertTruePublic(boolean v) {
-        if (!v) throw new AssertionError("expected true");
+    @Test
+    void множителиИУдача() {
+        assertEquals(0.5, DiceRules.multiplier(5));
+        assertEquals(0.75, DiceRules.multiplier(9));
+        assertEquals(1.5, DiceRules.multiplier(13));
+        assertEquals(2.0, DiceRules.multiplier(17));
+        assertEquals(2.5, DiceRules.multiplier(19));
+        assertEquals(4.0, DiceRules.multiplier(20));
+        assertEquals(2, DiceRules.luckGain(1));
+        assertEquals(2, DiceRules.luckGain(5));
+        assertEquals(1, DiceRules.luckGain(6));
+        assertEquals(1, DiceRules.luckGain(10));
+        assertEquals(0, DiceRules.luckGain(11));
+        assertEquals(0, DiceRules.luckGain(20));
+        assertEquals(5, DiceRules.effectiveRoll(3, 2));
+        assertEquals(20, DiceRules.effectiveRoll(19, 5));
+        assertEquals(1, DiceRules.effectiveRoll(1, 0));
     }
 
-    private static void assertFalsePublic(boolean v) {
-        if (v) throw new AssertionError("expected false");
+    @Test
+    void комбоКубыРастутТолькоУМечаИТопора() {
+        assertEquals(2, DiceRules.diceForNextRoll(1, true, true));
+        assertEquals(3, DiceRules.diceForNextRoll(2, true, true));
+        assertEquals(1, DiceRules.diceForNextRoll(3, true, true), "выше трёх никак");
+        assertEquals(1, DiceRules.diceForNextRoll(2, false, true));
+        assertEquals(1, DiceRules.diceForNextRoll(1, true, false));
+        assertEquals(0, DiceRules.echoDelayTicks(0));
+        assertEquals(20, DiceRules.echoDelayTicks(1));
+        assertEquals(60, DiceRules.echoDelayTicks(2));
     }
 }
