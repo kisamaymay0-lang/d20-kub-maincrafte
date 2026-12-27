@@ -56,8 +56,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, Integer> activeCheaters = new HashMap<>();
     private final Map<UUID, Long> cheatCooldowns = new HashMap<>();
     private final Map<UUID, List<Integer>> maceValues = new HashMap<>();
-    /** Булава: остаток прокрута (в тиках) каждого крутящегося куба — они идут параллельно. */
-    private final Map<UUID, List<Integer>> maceSpinning = new HashMap<>();
     private final Map<UUID, Integer> maceFallAdded = new HashMap<>();
     private final Map<UUID, BukkitTask> maceTasks = new HashMap<>();
     // Новый «Бросок I» — механика с титлбаром; «Бросок old» — прежняя (боссбар).
@@ -699,11 +697,11 @@ public class DiceRollListener implements Listener, CommandExecutor {
         }
     }
 
-    // ===== НОВЫЙ БРОСОК: булава — кубы от высоты падения (1–6), крутятся параллельно =====
-    // Каждый куб, заработанный высотой, крутится сам по себе: следующий может начать
-    // крутиться, пока предыдущий ещё не прокрутился. Кубы пропадают, когда игрок
-    // касается пола, и когда ударяет булавой; при ударе в сумму идут только
-    // докрутившиеся кубы — недокрутившиеся дают 0.
+    // ===== НОВЫЙ БРОСОК: булава — кубы от высоты падения (1–6), без прокрута =====
+    // Куб появляется сразу готовым значением со звуком выпадения: прокрута и ожидания
+    // между кубами у булавы нет. Максимум 4 куба за падение (каждый новый — за каждые
+    // 3 блока). Кубы пропадают при касании пола и при ударе булавой; после удара новые
+    // кубы можно заработать сразу на текущей высоте, ждать не нужно.
     private void tickMaceFall(Player player) {
         var hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType() != Material.MACE || variantOf(hand) != DiceRules.Variant.NEW) return;
@@ -719,36 +717,31 @@ public class DiceRollListener implements Listener, CommandExecutor {
             return;
         }
         if (player.getFallDistance() <= 0) return;
-        int desired = Math.min(6, (int) (player.getFallDistance() / 3));
+        int desired = Math.min(4, (int) (player.getFallDistance() / 3));
         int added = maceFallAdded.getOrDefault(uuid, 0);
         if (desired <= added) return;
         maceFallAdded.put(uuid, desired);
-        int total = maceValues.getOrDefault(uuid, List.of()).size()
-                + maceSpinning.getOrDefault(uuid, List.of()).size();
-        int add = Math.min(desired - added, Math.max(0, 6 - total));
+        var values = maceValues.computeIfAbsent(uuid, k -> new ArrayList<>());
+        int add = Math.min(desired - added, Math.max(0, 4 - values.size()));
         if (add <= 0) return;
-        var spinning = maceSpinning.computeIfAbsent(uuid, k -> new ArrayList<>());
-        for (int i = 0; i < add; i++) {
-            spinning.add(NEW_ROLL_TICKS);
+        for (int increment = 0; increment < add; increment++) {
+            values.add(nextDiceValue(uuid, 6));
         }
-        newPhases.put(uuid, DiceRules.Phase.ROLLING);
-        if (!maceTasks.containsKey(uuid)) startMaceSpin(player);
+        // Без прокрута: значение готово сразу, со звуком выпадения.
+        player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+        showMaceTitle(player);
+        if (!maceTasks.containsKey(uuid)) startMaceDisplay(player);
     }
 
     private boolean hasMaceCubes(UUID uuid) {
-        return !maceValues.getOrDefault(uuid, List.of()).isEmpty()
-                || !maceSpinning.getOrDefault(uuid, List.of()).isEmpty();
+        return !maceValues.getOrDefault(uuid, List.of()).isEmpty();
     }
 
-    private void startMaceSpin(Player player) {
+    /** Только держит титл с готовыми кубами на экране, пока кубы не пропадут. */
+    private void startMaceDisplay(Player player) {
         UUID uuid = player.getUniqueId();
-        List<Integer> landed = maceValues.computeIfAbsent(uuid, k -> new ArrayList<>());
-        List<Integer> spinning = maceSpinning.computeIfAbsent(uuid, k -> new ArrayList<>());
-        newPhases.put(uuid, DiceRules.Phase.ROLLING);
         showMaceTitle(player);
         BukkitTask task = new BukkitRunnable() {
-            int runs = 0;
-
             @Override
             public void run() {
                 var hand = player.getInventory().getItemInMainHand();
@@ -757,30 +750,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     cleanupMace(uuid, true);
                     return;
                 }
-                runs++;
-                boolean landedAny = false;
-                // Все крутящиеся кубы идут параллельно: у каждого свой остаток времени.
-                for (int i = spinning.size() - 1; i >= 0; i--) {
-                    int left = spinning.get(i) - 2;
-                    if (left <= 0) {
-                        spinning.remove(i);
-                        landed.add(nextDiceValue(uuid, 6));
-                        landedAny = true;
-                    } else {
-                        spinning.set(i, left);
-                    }
-                }
-                if (landedAny) {
-                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
-                } else if (!spinning.isEmpty() && runs % 2 == 0) {
-                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
-                }
-                if (spinning.isEmpty()) {
-                    newPhases.remove(uuid);
-                } else {
-                    newPhases.put(uuid, DiceRules.Phase.ROLLING);
-                }
-                if (landed.isEmpty() && spinning.isEmpty()) {
+                if (!hasMaceCubes(uuid)) {
                     cleanupMace(uuid, false);
                     return;
                 }
@@ -797,30 +767,22 @@ public class DiceRollListener implements Listener, CommandExecutor {
             if (!faces.isEmpty()) faces.add(0);
             faces.add(value);
         }
-        // Каждый ещё крутящийся куб мелькает своим случайным лицом — параллельно с остальными.
-        for (int i = 0; i < maceSpinning.getOrDefault(uuid, List.of()).size(); i++) {
-            if (!faces.isEmpty()) faces.add(0);
-            faces.add(ThreadLocalRandom.current().nextInt(1, 7));
-        }
         showDiceTitle(player, faces, 0xe220);
     }
 
-    /** Удар булавой: все кубы пропадают; атакующему в чат уходит только сумма докрутившихся, без текста. */
+    /** Удар булавой: все кубы пропадают; атакующему в чат уходит только сумма, без текста. */
     private void spendMace(Player attacker, UUID uuid) {
-        List<Integer> landed = maceValues.getOrDefault(uuid, List.of());
-        List<Integer> spinning = maceSpinning.getOrDefault(uuid, List.of());
-        if (landed.isEmpty() && spinning.isEmpty()) return;
+        var landed = maceValues.get(uuid);
+        if (landed == null || landed.isEmpty()) return;
         int sum = 0;
         for (int value : landed) sum += value;
-        // Недокрутившиеся кубы дают 0: в сумму не входят, но тоже пропадают.
-        // Запас высоты (maceFallAdded) не сбрасываем: следующий куб — со следующей отметки.
+        // Кубы пропадают при ударе, и запас высоты сгорает: новые кубы за текущую
+        // высоту падения можно заработать сразу, не дожидаясь следующей отметки.
         BukkitTask task = maceTasks.remove(uuid);
         if (task != null) task.cancel();
         newPhases.remove(uuid);
-        var landedEntry = maceValues.get(uuid);
-        if (landedEntry != null) landedEntry.clear();
-        var spinningEntry = maceSpinning.get(uuid);
-        if (spinningEntry != null) spinningEntry.clear();
+        landed.clear();
+        maceFallAdded.remove(uuid);
         if (attacker.isOnline()) attacker.clearTitle();
         attacker.sendMessage(Integer.toString(sum));
     }
@@ -829,7 +791,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
         BukkitTask task = maceTasks.remove(uuid);
         if (task != null) task.cancel();
         newPhases.remove(uuid);
-        maceSpinning.remove(uuid);
         maceFallAdded.remove(uuid);
         if (clearLanded) maceValues.remove(uuid);
         Player player = Bukkit.getPlayer(uuid);
