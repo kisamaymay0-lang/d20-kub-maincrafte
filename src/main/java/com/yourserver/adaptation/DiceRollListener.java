@@ -53,6 +53,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, java.util.ArrayDeque<Integer>> diceQueue = new HashMap<>();
     private final Map<UUID, Integer> lastDice = new HashMap<>();
     /** Булава: выпавшие за падение кубы (1–6), ждут удара для суммы. */
+    private final Map<UUID, Integer> activeCheaters = new HashMap<>();
+    private final Map<UUID, Long> cheatCooldowns = new HashMap<>();
     private final Map<UUID, List<Integer>> maceValues = new HashMap<>();
     private final Map<UUID, Integer> macePending = new HashMap<>();
     private final Map<UUID, Integer> maceFallAdded = new HashMap<>();
@@ -134,10 +136,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
         diceQueue.put(player.getUniqueId(), queue);
         lastDice.remove(player.getUniqueId());
         player.sendMessage(ChatColor.GREEN + "Следующие кубы выпадут: " + queue);
-        return true;
-    }
-
-        sender.sendMessage(ChatColor.RED + "Использование: /d20 <числа 1...20 через пробел>");
         return true;
     }
 
