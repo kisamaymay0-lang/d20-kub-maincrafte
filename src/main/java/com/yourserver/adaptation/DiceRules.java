@@ -58,31 +58,11 @@ final class DiceRules {
         return materialName.endsWith("_SWORD") || materialName.endsWith("_AXE");
     }
 
-    /** Множитель урона по выпавшему числу (тот же стол эффектов, что раньше). */
-    static double multiplier(int roll) {
-        if (roll <= 5) return 0.5;
-        if (roll <= 9) return 0.75;
-        if (roll <= 13) return 1.5;
-        if (roll <= 17) return 2.0;
-        if (roll <= 19) return 2.5;
-        return 4.0;
-    }
-
-    /** Очки удачи за сырую кость: только 1–5 дают +1 очко, остальное пусто. */
-    static int luckGain(int rawRoll) {
-        return rawRoll <= 5 ? 1 : 0;
-    }
-
     /** Верхняя грань куба по оружию: булава 1–6, топор 1–12, всё остальное 1–20. */
     static int maxFace(String materialName) {
         if (materialName.equals("MACE")) return 6;
         if (materialName.endsWith("_AXE")) return 12;
         return 20;
-    }
-
-    /** Итоговое число с пулом удачи (пул не тратится, значение не выше грани оружия). */
-    static int effectiveRoll(int rawRoll, int luck, int maxFace) {
-        return Math.clamp(rawRoll + luck, 1, maxFace);
     }
 
     /**

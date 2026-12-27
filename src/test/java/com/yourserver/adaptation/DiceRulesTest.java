@@ -64,28 +64,11 @@ final class DiceRulesTest {
     }
 
     @Test
-    void множителиИУдача() {
-        assertEquals(0.5, DiceRules.multiplier(5));
-        assertEquals(0.75, DiceRules.multiplier(9));
-        assertEquals(1.5, DiceRules.multiplier(13));
-        assertEquals(2.0, DiceRules.multiplier(17));
-        assertEquals(2.5, DiceRules.multiplier(19));
-        assertEquals(4.0, DiceRules.multiplier(20));
-        assertEquals(1, DiceRules.luckGain(1));
-        assertEquals(1, DiceRules.luckGain(5));
-        assertEquals(0, DiceRules.luckGain(6));
-        assertEquals(0, DiceRules.luckGain(10));
-        assertEquals(0, DiceRules.luckGain(11));
-        assertEquals(0, DiceRules.luckGain(20));
-        assertEquals(5, DiceRules.effectiveRoll(3, 2, 20));
-        assertEquals(20, DiceRules.effectiveRoll(19, 5, 20));
-        assertEquals(1, DiceRules.effectiveRoll(1, 0, 20));
+    void граниКубаПоОружию() {
         assertEquals(6, DiceRules.maxFace("MACE"));
         assertEquals(12, DiceRules.maxFace("DIAMOND_AXE"));
         assertEquals(20, DiceRules.maxFace("DIAMOND_SWORD"));
         assertEquals(20, DiceRules.maxFace("TRIDENT"));
-        assertEquals(6, DiceRules.effectiveRoll(6, 3, 6));
-        assertEquals(12, DiceRules.effectiveRoll(11, 5, 12));
     }
 
     @Test

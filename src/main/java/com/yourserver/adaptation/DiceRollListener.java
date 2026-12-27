@@ -56,7 +56,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, Integer> activeCheaters = new HashMap<>();
     private final Map<UUID, Long> cheatCooldowns = new HashMap<>();
     private final Map<UUID, List<Integer>> maceValues = new HashMap<>();
-    private final Map<UUID, Integer> macePending = new HashMap<>();
+    /** Булава: остаток прокрута (в тиках) каждого крутящегося куба — они идут параллельно. */
+    private final Map<UUID, List<Integer>> maceSpinning = new HashMap<>();
     private final Map<UUID, Integer> maceFallAdded = new HashMap<>();
     private final Map<UUID, BukkitTask> maceTasks = new HashMap<>();
     // Новый «Бросок I» — механика с титлбаром; «Бросок old» — прежняя (боссбар).
@@ -67,8 +68,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private static final int NEW_ROLL_TICKS = 8;
     private static final int NEW_READY_TICKS = 100;
     private final Map<UUID, DiceRules.Phase> newPhases = new HashMap<>();
-    /** Скрытый пул удачи: копится с низких костей, каждое очко +1 к числу. */
-    private final Map<UUID, Integer> newLuck = new HashMap<>();
     /** Сколько кубов в следующем комбо-прокруте (отсутствует — один). */
     private final Map<UUID, Integer> newNextDice = new HashMap<>();
     /** Итоговые значения текущего готового броска, по порядку костей. */
@@ -424,8 +423,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
         ItemStack newHand = player.getInventory().getItem(event.getNewSlot());
 
-        // Удача копится только пока слот не меняется.
-        if (newPhases.containsKey(uuid) || newLuck.containsKey(uuid)
+        // Комбо-цепочка живёт только пока слот не меняется.
+        if (newPhases.containsKey(uuid)
                 || variantOf(player.getInventory().getItem(event.getPreviousSlot())) == DiceRules.Variant.NEW) {
             resetNewChain(uuid);
         }
@@ -624,15 +623,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 if (newPhases.get(uuid) == DiceRules.Phase.ROLLING) {
                     spinTicks -= 2;
                     if (spinTicks <= 0) {
-                        int raw = nextDiceValue(uuid, diceMax);
-                        int luck = newLuck.getOrDefault(uuid, 0);
-                        int effective = DiceRules.effectiveRoll(raw, luck, diceMax);
-                        landed.add(effective);
-                        if (effective == diceMax) {
-                            newLuck.remove(uuid);
-                        } else if (DiceRules.luckGain(raw) > 0) {
-                            newLuck.put(uuid, luck + DiceRules.luckGain(raw));
-                        }
+                        // Выпавшее число — просто картинка: множителя и удачи больше нет.
+                        landed.add(nextDiceValue(uuid, diceMax));
                         if (landed.size() >= dice) {
                             newPhases.put(uuid, DiceRules.Phase.READY);
                             showDiceTitle(player, spinningFaces(landed, false, dice, diceMax), glyphBase);
@@ -673,145 +665,57 @@ public class DiceRollListener implements Listener, CommandExecutor {
         if (player != null && player.isOnline()) player.clearTitle();
     }
 
-    /** Удача и комбо-цепочка живут только пока оружие в руке и слот не менялся. */
+    /** Комбо-цепочка живёт только пока оружие в руке и слот не менялся. */
     private void resetNewChain(UUID uuid) {
-        newLuck.remove(uuid);
         newNextDice.remove(uuid);
     }
 
-    // ===== НОВЫЙ БРОСОК: трата готовых кубов (первый сразу, эхо — +1 и +3 секунды) =====
+    // ===== НОВЫЙ БРОСОК: трата готовых кубов. Числа на урон больше не влияют =====
     private void applyNewSpend(Player attacker, EntityDamageByEntityEvent event, double baseDamage, List<Integer> values) {
         if (!(event.getEntity() instanceof LivingEntity victim)) return;
-        int first = values.get(0);
-        if (first == 1) {
-            event.setCancelled(true);
-            newFailEffects(attacker, victim);
-        } else {
-            event.setDamage(baseDamage * DiceRules.multiplier(first));
-            newHitEffects(attacker, victim, first);
-        }
+        // Само событие урона не трогаем: выпавшие числа — только картинки в титле.
+        // Остальные кубы комбо приходят эхом: +0.4 c каждый следующий.
         UUID victimId = victim.getUniqueId();
+        int totalDice = Math.max(1, values.size());
         for (int i = 1; i < values.size(); i++) {
-            int roll = values.get(i);
             plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> applyEcho(attacker, victimId, baseDamage, roll, values.size()),
+                    () -> applyEcho(attacker, victimId, baseDamage, totalDice),
                     DiceRules.echoDelayTicks(i));
         }
     }
 
     /**
-     * Эхо-куб: заново наносит исходный урон хита × свой множитель, ослабленный
-     * по числу кубов в броске (двойные — вдвое, тройные — втрое).
+     * Эхо-куб: исходный урон тратящего удара, делённый на число кубов в броске (без множителя грани).
      */
-    private void applyEcho(Player attacker, UUID victimId, double baseDamage, int roll, int totalDice) {
+    private void applyEcho(Player attacker, UUID victimId, double baseDamage, int totalDice) {
         var entity = Bukkit.getEntity(victimId);
         if (!(entity instanceof LivingEntity victim) || victim.isDead() || !victim.isValid()) return;
-        if (roll == 1) {
-            victim.getWorld().spawnParticle(Particle.LARGE_SMOKE, victim.getLocation().add(0, 1, 0), 30, .3, .4, .3, .02);
-            return;
-        }
-        if (attacker.isOnline()) newHitEffects(attacker, victim, roll);
         echoing.add(victimId);
         try {
-            victim.damage(baseDamage * DiceRules.multiplier(roll) / Math.max(1, totalDice), attacker);
+            victim.damage(baseDamage / Math.max(1, totalDice), attacker);
         } catch (RuntimeException ignored) {
         } finally {
             echoing.remove(victimId);
         }
     }
 
-    /** Спец-эффекты нового броска по числу (без сообщений в чат). */
-    private void newHitEffects(Player attacker, LivingEntity victim, int roll) {
-        if (roll == 20 && victim instanceof Player victimPlayer && adaptationPlugin != null) {
-            adaptationPlugin.breakAdaptation(victimPlayer);
-        }
-        Sound hitSound;
-        Particle particle;
-        int particleCount;
-        if (roll <= 5) {
-            hitSound = Sound.ENTITY_SLIME_ATTACK;
-            particle = Particle.ASH;
-            particleCount = 65;
-        } else if (roll <= 9) {
-            hitSound = Sound.ITEM_SHIELD_BLOCK;
-            particle = Particle.WHITE_SMOKE;
-            particleCount = 50;
-        } else if (roll <= 13) {
-            hitSound = Sound.BLOCK_ANVIL_PLACE;
-            particle = Particle.CRIT;
-            particleCount = 18;
-        } else if (roll <= 17) {
-            hitSound = Sound.ITEM_SHIELD_BREAK;
-            particle = Particle.LAVA;
-            particleCount = 20;
-            attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 1f, 1.2f);
-        } else if (roll <= 19) {
-            hitSound = Sound.ENTITY_DRAGON_FIREBALL_EXPLODE;
-            particle = Particle.FLAME;
-            particleCount = 30;
-        } else {
-            hitSound = Sound.ENTITY_LIGHTNING_BOLT_THUNDER;
-            particle = Particle.SOUL_FIRE_FLAME;
-            particleCount = 45;
-            attacker.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, 1));
-            attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.1f);
-            attacker.getWorld().playSound(attacker.getLocation(), Sound.BLOCK_BELL_USE, 0.5f, 1.6f);
-            victim.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, victim.getLocation().add(0, 1, 0), 45, .4, .6, .4, .05);
-            victim.getWorld().spawnParticle(Particle.LAVA, victim.getLocation().add(0, 1, 0), 35, .3, .5, .3, .1);
-            Vector launchDirection = victim.getLocation().toVector().subtract(attacker.getLocation().toVector());
-            if (launchDirection.lengthSquared() == 0) {
-                launchDirection = new Vector(1, 0, 0);
-            } else {
-                launchDirection.normalize();
-            }
-            launchDirection.setY(1.25);
-            launchDirection.setX(launchDirection.getX() * 1.1);
-            launchDirection.setZ(launchDirection.getZ() * 1.1);
-            final Vector finalVector = launchDirection.clone();
-            final LivingEntity finalVictim = victim;
-            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
-                if (!finalVictim.isDead()) {
-                    finalVictim.setVelocity(new Vector(0, 0, 0));
-                    finalVictim.setVelocity(finalVector);
-                }
-            }, 1L);
-            new BukkitRunnable() {
-                int timer = 30;
-                @Override
-                public void run() {
-                    if (finalVictim.isDead() || timer <= 0 || finalVictim.isOnGround()) {
-                        this.cancel();
-                        return;
-                    }
-                    finalVictim.getWorld().spawnParticle(Particle.EXPLOSION, finalVictim.getLocation().add(0, .8, 0), 2, .1, .1, .1, 0);
-                    timer -= 2;
-                }
-            }.runTaskTimer(plugin, 2L, 2L);
-        }
-        attacker.getWorld().playSound(attacker.getLocation(), hitSound, 1f, 1.2f);
-        victim.getWorld().spawnParticle(particle, victim.getLocation().add(0, 1, 0), particleCount, .4, .5, .4, .05);
-        if (roll >= 18) {
-            victim.setFireTicks(60);
-        }
-    }
-
-    /** Критический провал нового броска (без сообщений в чат). */
-    private void newFailEffects(Player attacker, LivingEntity victim) {
-        attacker.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
-        attacker.getWorld().playSound(attacker.getLocation(), Sound.ENTITY_ZOMBIE_ATTACK_IRON_DOOR, 1f, 1.2f);
-        attacker.getWorld().playSound(attacker.getLocation(), Sound.ITEM_SHIELD_BREAK, 0.8f, 0.7f);
-        attacker.getWorld().playSound(attacker.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.6f, 1.5f);
-        victim.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, victim.getLocation().add(0, 1, 0), 2, .1, .1, .1, 0);
-        victim.getWorld().spawnParticle(Particle.LARGE_SMOKE, victim.getLocation().add(0, 1, 0), 85, .5, .6, .5, .03);
-    }
-
-    // ===== НОВЫЙ БРОСОК: булава — кубы от высоты падения (1–6), после удара в чат уходит сумма =====
+    // ===== НОВЫЙ БРОСОК: булава — кубы от высоты падения (1–6), крутятся параллельно =====
+    // Каждый куб, заработанный высотой, крутится сам по себе: следующий может начать
+    // крутиться, пока предыдущий ещё не прокрутился. Кубы пропадают, когда игрок
+    // касается пола, и когда ударяет булавой; при ударе в сумму идут только
+    // докрутившиеся кубы — недокрутившиеся дают 0.
     private void tickMaceFall(Player player) {
         var hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType() != Material.MACE || variantOf(hand) != DiceRules.Variant.NEW) return;
         UUID uuid = player.getUniqueId();
         if (player.isOnGround()) {
-            maceFallAdded.remove(uuid);
+            // Коснулся пола — все кубы булавы пропадают вместе с запасом высоты.
+            if (hasMaceCubes(uuid) || maceTasks.containsKey(uuid)) {
+                cleanupMace(uuid, true);
+            } else {
+                maceFallAdded.remove(uuid);
+                newPhases.remove(uuid);
+            }
             return;
         }
         if (player.getFallDistance() <= 0) return;
@@ -819,20 +723,31 @@ public class DiceRollListener implements Listener, CommandExecutor {
         int added = maceFallAdded.getOrDefault(uuid, 0);
         if (desired <= added) return;
         maceFallAdded.put(uuid, desired);
-        int total = maceValues.getOrDefault(uuid, List.of()).size() + macePending.getOrDefault(uuid, 0);
+        int total = maceValues.getOrDefault(uuid, List.of()).size()
+                + maceSpinning.getOrDefault(uuid, List.of()).size();
         int add = Math.min(desired - added, Math.max(0, 6 - total));
         if (add <= 0) return;
-        macePending.merge(uuid, add, Integer::sum);
+        var spinning = maceSpinning.computeIfAbsent(uuid, k -> new ArrayList<>());
+        for (int i = 0; i < add; i++) {
+            spinning.add(NEW_ROLL_TICKS);
+        }
+        newPhases.put(uuid, DiceRules.Phase.ROLLING);
         if (!maceTasks.containsKey(uuid)) startMaceSpin(player);
+    }
+
+    private boolean hasMaceCubes(UUID uuid) {
+        return !maceValues.getOrDefault(uuid, List.of()).isEmpty()
+                || !maceSpinning.getOrDefault(uuid, List.of()).isEmpty();
     }
 
     private void startMaceSpin(Player player) {
         UUID uuid = player.getUniqueId();
         List<Integer> landed = maceValues.computeIfAbsent(uuid, k -> new ArrayList<>());
+        List<Integer> spinning = maceSpinning.computeIfAbsent(uuid, k -> new ArrayList<>());
         newPhases.put(uuid, DiceRules.Phase.ROLLING);
         showMaceTitle(player);
         BukkitTask task = new BukkitRunnable() {
-            int spinTicks = NEW_ROLL_TICKS;
+            int runs = 0;
 
             @Override
             public void run() {
@@ -842,26 +757,30 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     cleanupMace(uuid, true);
                     return;
                 }
-                int pending = macePending.getOrDefault(uuid, 0);
-                if (pending > 0) {
-                    newPhases.put(uuid, DiceRules.Phase.ROLLING);
-                    spinTicks -= 2;
-                    if (spinTicks <= 0) {
+                runs++;
+                boolean landedAny = false;
+                // Все крутящиеся кубы идут параллельно: у каждого свой остаток времени.
+                for (int i = spinning.size() - 1; i >= 0; i--) {
+                    int left = spinning.get(i) - 2;
+                    if (left <= 0) {
+                        spinning.remove(i);
                         landed.add(nextDiceValue(uuid, 6));
-                        macePending.put(uuid, pending - 1);
-                        spinTicks = NEW_ROLL_TICKS;
-                        if (pending - 1 == 0) {
-                            newPhases.remove(uuid);
-                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
-                        }
-                    } else if (spinTicks % 4 == 0) {
-                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
+                        landedAny = true;
+                    } else {
+                        spinning.set(i, left);
                     }
-                    showMaceTitle(player);
-                    return;
                 }
-                newPhases.remove(uuid);
-                if (landed.isEmpty()) {
+                if (landedAny) {
+                    player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                } else if (!spinning.isEmpty() && runs % 2 == 0) {
+                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
+                }
+                if (spinning.isEmpty()) {
+                    newPhases.remove(uuid);
+                } else {
+                    newPhases.put(uuid, DiceRules.Phase.ROLLING);
+                }
+                if (landed.isEmpty() && spinning.isEmpty()) {
                     cleanupMace(uuid, false);
                     return;
                 }
@@ -873,18 +792,36 @@ public class DiceRollListener implements Listener, CommandExecutor {
 
     private void showMaceTitle(Player player) {
         UUID uuid = player.getUniqueId();
-        List<Integer> landed = maceValues.getOrDefault(uuid, List.of());
-        int pending = macePending.getOrDefault(uuid, 0);
-        showDiceTitle(player, spinningFaces(landed, pending > 0, landed.size() + pending, 6), 0xe220);
+        List<Integer> faces = new ArrayList<>();
+        for (int value : maceValues.getOrDefault(uuid, List.of())) {
+            if (!faces.isEmpty()) faces.add(0);
+            faces.add(value);
+        }
+        // Каждый ещё крутящийся куб мелькает своим случайным лицом — параллельно с остальными.
+        for (int i = 0; i < maceSpinning.getOrDefault(uuid, List.of()).size(); i++) {
+            if (!faces.isEmpty()) faces.add(0);
+            faces.add(ThreadLocalRandom.current().nextInt(1, 7));
+        }
+        showDiceTitle(player, faces, 0xe220);
     }
 
-    /** Удар булавой тратит выпавшие кубы разом: атакующему в чат уходит только сумма, без текста. */
+    /** Удар булавой: все кубы пропадают; атакующему в чат уходит только сумма докрутившихся, без текста. */
     private void spendMace(Player attacker, UUID uuid) {
-        List<Integer> landed = maceValues.get(uuid);
-        if (landed == null || landed.isEmpty()) return;
+        List<Integer> landed = maceValues.getOrDefault(uuid, List.of());
+        List<Integer> spinning = maceSpinning.getOrDefault(uuid, List.of());
+        if (landed.isEmpty() && spinning.isEmpty()) return;
         int sum = 0;
         for (int value : landed) sum += value;
-        landed.clear();
+        // Недокрутившиеся кубы дают 0: в сумму не входят, но тоже пропадают.
+        // Запас высоты (maceFallAdded) не сбрасываем: следующий куб — со следующей отметки.
+        BukkitTask task = maceTasks.remove(uuid);
+        if (task != null) task.cancel();
+        newPhases.remove(uuid);
+        var landedEntry = maceValues.get(uuid);
+        if (landedEntry != null) landedEntry.clear();
+        var spinningEntry = maceSpinning.get(uuid);
+        if (spinningEntry != null) spinningEntry.clear();
+        if (attacker.isOnline()) attacker.clearTitle();
         attacker.sendMessage(Integer.toString(sum));
     }
 
@@ -892,7 +829,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         BukkitTask task = maceTasks.remove(uuid);
         if (task != null) task.cancel();
         newPhases.remove(uuid);
-        macePending.remove(uuid);
+        maceSpinning.remove(uuid);
         maceFallAdded.remove(uuid);
         if (clearLanded) maceValues.remove(uuid);
         Player player = Bukkit.getPlayer(uuid);
@@ -1075,9 +1012,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
             readyTask = null;
         }
         attackReady.clear();
-        for (UUID uuid : new ArrayList<>(newLuck.keySet())) {
-            resetNewChain(uuid);
-        }
         echoing.clear();
         diceQueue.clear();
         lastDice.clear();
