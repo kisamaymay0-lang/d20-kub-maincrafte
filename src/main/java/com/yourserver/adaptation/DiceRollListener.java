@@ -49,12 +49,17 @@ public class DiceRollListener implements Listener, CommandExecutor {
     private final Map<UUID, BukkitTask> rollingTasks = new HashMap<>();
     private final Map<UUID, Integer> waitingForHit = new HashMap<>();
     private final Map<UUID, BossBar> playerBossBars = new HashMap<>();
-    private final Map<UUID, Integer> activeCheaters = new HashMap<>();
-    private final Map<UUID, Long> cheatCooldowns = new HashMap<>();
+    /** Очередь значений из /d20: следующие кости выпадают по ней, хвост — последнее значение. */
+    private final Map<UUID, java.util.ArrayDeque<Integer>> diceQueue = new HashMap<>();
+    private final Map<UUID, Integer> lastDice = new HashMap<>();
+    /** Булава: выпавшие за падение кубы (1–6), ждут удара для суммы. */
+    private final Map<UUID, List<Integer>> maceValues = new HashMap<>();
+    private final Map<UUID, Integer> macePending = new HashMap<>();
+    private final Map<UUID, Integer> maceFallAdded = new HashMap<>();
+    private final Map<UUID, BukkitTask> maceTasks = new HashMap<>();
     // Новый «Бросок I» — механика с титлбаром; «Бросок old» — прежняя (боссбар).
     private static final String CHAR_LORE_NEW = "§dБросок I";
     private static final String CHAR_LORE_OLD = "§dБросок old";
-    private static final int CHEAT_COOLDOWN_SECONDS = 5;
 
     // Новый бросок: крутка в титле сразу от крита, готовый результат - 5 секунд на удар.
     private static final int NEW_ROLL_TICKS = 8;
@@ -78,13 +83,6 @@ public class DiceRollListener implements Listener, CommandExecutor {
         return variant == DiceRules.Variant.OLD ? CHAR_LORE_OLD : CHAR_LORE_NEW;
     }
 
-    private static DiceRules.Variant variantArg(String arg) {
-        if (arg == null) return DiceRules.Variant.NEW;
-        if (arg.equalsIgnoreCase("old")) return DiceRules.Variant.OLD;
-        if (arg.equalsIgnoreCase("new")) return DiceRules.Variant.NEW;
-        return null;
-    }
-
     // Ссылка на основной плагин, чтобы вызывать метод лома адаптации
     private final AdaptationPlugin adaptationPlugin;
 
@@ -101,6 +99,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         this.readyTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player online : Bukkit.getOnlinePlayers()) {
                 attackReady.put(online.getUniqueId(), online.getCooledAttackStrength(0.5f));
+                tickMaceFall(online);
             }
         }, 1L, 1L);
     }
@@ -108,117 +107,37 @@ public class DiceRollListener implements Listener, CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length < 1) {
-            sender.sendMessage(ChatColor.RED + "Использование: /d20 give <игрок> [new|old], /d20 cheat <1…20> или /d20 enchant <ID> [new|old]");
+            sender.sendMessage(ChatColor.RED + "Использование: /d20 <числа 1...20 через пробел> — следующие кости выпадут по этим значениям");
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("cheat")) {
-            if (!(sender instanceof Player)) {
-                sender.sendMessage(ChatColor.RED + "Эту команду может использовать только игрок.");
-                return true;
-            }
-            Player player = (Player) sender;
-            UUID uuid = player.getUniqueId();
-
-            if (cheatCooldowns.containsKey(uuid)) {
-                long timeLeft = (cheatCooldowns.get(uuid) + CHEAT_COOLDOWN_SECONDS * 1000L) - System.currentTimeMillis();
-                if (timeLeft > 0) {
-                    player.sendMessage(ChatColor.RED + "Подождите " + (timeLeft / 1000 + 1) + " секунд перед следующим использованием чита!");
-                    return true;
-                }
-            }
-
-            if (args.length < 2) {
-                if (activeCheaters.containsKey(uuid)) {
-                    activeCheaters.remove(uuid);
-                    cheatCooldowns.remove(uuid);
-                    player.sendMessage(ChatColor.RED + "Режим фиксированного броска отключен. Роллы снова случайны.");
-                } else {
-                    player.sendMessage(ChatColor.RED + "Укажите число! Пример: /d20 cheat 20");
-                }
-                return true;
-            }
-
+        // /d20 <числа…> — заданные значения для следующих костей (хвост повторяет последнее).
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(ChatColor.RED + "Эту команду может использовать только игрок.");
+            return true;
+        }
+        java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
+        for (String arg : args) {
+            int value;
             try {
-                int targetRoll = Integer.parseInt(args[1]);
-                if (targetRoll < 1 || targetRoll > 20) {
-                    player.sendMessage(ChatColor.RED + "Число кубика должно быть строго от 1 до 20!");
-                    return true;
-                }
-                activeCheaters.put(uuid, targetRoll);
-                cheatCooldowns.put(uuid, System.currentTimeMillis());
-                player.sendMessage(ChatColor.GREEN + "Режим фиксированного броска активирован! Следующий удар гарантированно выдаст: §e§l[" + targetRoll + "]");
+                value = Integer.parseInt(arg);
             } catch (NumberFormatException e) {
-                player.sendMessage(ChatColor.RED + "Некорректное число! Пример: /d20 cheat 7");
+                sender.sendMessage(ChatColor.RED + "Нужны целые числа от 1 до 20: /d20 5 12 3");
+                return true;
             }
-            return true;
+            if (value < 1 || value > 20) {
+                sender.sendMessage(ChatColor.RED + "Число куба должно быть от 1 до 20: " + value);
+                return true;
+            }
+            queue.addLast(value);
         }
+        diceQueue.put(player.getUniqueId(), queue);
+        lastDice.remove(player.getUniqueId());
+        player.sendMessage(ChatColor.GREEN + "Следующие кубы выпадут: " + queue);
+        return true;
+    }
 
-        if (args[0].equalsIgnoreCase("enchant")) {
-            if (!(sender instanceof Player)) {
-                sender.sendMessage(ChatColor.RED + "Эту команду может использовать только игрок.");
-                return true;
-            }
-            Player player = (Player) sender;
-            if (args.length < 2) {
-                player.sendMessage(ChatColor.RED + "Укажите ID предмета! Пример: /d20 enchant mace");
-                return true;
-            }
-
-            String matName = args[1].toUpperCase();
-            Material material = Material.getMaterial(matName);
-            if (material == null || material == Material.AIR) {
-                player.sendMessage(ChatColor.RED + "Предмет с ID '" + args[1] + "' не найден в базе Minecraft!");
-                return true;
-            }
-
-            DiceRules.Variant variant = variantArg(args.length >= 3 ? args[2] : null);
-            if (variant == null) {
-                player.sendMessage(ChatColor.RED + "Вид броска: new (новый) или old (старый). Пример: /d20 enchant mace old");
-                return true;
-            }
-
-            ItemStack item = new ItemStack(material);
-            ItemMeta meta = item.getItemMeta();
-            if (meta != null) {
-                List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-                lore.add(loreLine(variant));
-                meta.setLore(lore);
-                meta.setEnchantmentGlintOverride(true);
-                item.setItemMeta(meta);
-            }
-
-            player.getInventory().addItem(item);
-            player.sendMessage(ChatColor.GREEN + "Вам успешно выдан предмет " + material.name()
-                    + " с чаром " + ChatColor.stripColor(loreLine(variant)) + "!");
-            return true;
-        }
-
-        if (args[0].equalsIgnoreCase("give") && args.length >= 2) {
-            Player target = Bukkit.getPlayer(args[1]);
-            if (target == null) {
-                sender.sendMessage(ChatColor.RED + "Игрок не найден.");
-                return true;
-            }
-            DiceRules.Variant variant = variantArg(args.length >= 3 ? args[2] : null);
-            if (variant == null) {
-                sender.sendMessage(ChatColor.RED + "Вид броска: new (новый) или old (старый). Пример: /d20 give Игрок old");
-                return true;
-            }
-            ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
-            ItemMeta meta = book.getItemMeta();
-            if (meta != null) {
-                meta.setDisplayName("§bЧародейская книга");
-                meta.setLore(Collections.singletonList(loreLine(variant)));
-                meta.setEnchantmentGlintOverride(true);
-                book.setItemMeta(meta);
-            }
-            target.getInventory().addItem(book);
-            sender.sendMessage(ChatColor.GREEN + "Книга (" + ChatColor.stripColor(loreLine(variant)) + ") выдана игроку " + target.getName());
-            return true;
-        }
-
-        sender.sendMessage(ChatColor.RED + "Неизвестный аргумент. Используйте give, cheat или enchant.");
+        sender.sendMessage(ChatColor.RED + "Использование: /d20 <числа 1...20 через пробел>");
         return true;
     }
 
@@ -433,6 +352,10 @@ public class DiceRollListener implements Listener, CommandExecutor {
         if (echoing.contains(event.getEntity().getUniqueId())) return;
 
         if (variant == DiceRules.Variant.NEW) {
+            if (hand.getType() == Material.MACE) {
+                spendMace(attacker, uuid);
+                return;
+            }
             DiceRules.Phase phase = newPhases.get(uuid);
             DiceRules.Action action = DiceRules.onHit(DiceRules.Variant.NEW, phase, countsAsCrit(attacker, hand));
             switch (action) {
@@ -450,7 +373,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     double baseDamage = event.getDamage();
                     cleanupNew(uuid);
                     if (!values.isEmpty()) applyNewSpend(attacker, event, baseDamage, values);
-                    // Комбо: трата критом наращивает кубы (1→2→3→1), меч и топор только.
+                    if (rolled >= 4) resetNewChain(uuid);
+                    // Комбо: трата критом наращивает кубы (1→2→3→4→1), меч и топор только.
                     boolean critWeapon = DiceRules.needsVanillaCrit(hand.getType().name());
                     int next = DiceRules.diceForNextRoll(rolled, critSpent, critWeapon);
                     if (next <= 1) newNextDice.remove(uuid);
@@ -460,7 +384,8 @@ public class DiceRollListener implements Listener, CommandExecutor {
                         if (lastEcho > 0) {
                             // Новые кубы лежат в буфере, пока прошлые эхо-кубы отыграют.
                             newPhases.put(uuid, DiceRules.Phase.ROLLING);
-                            showDiceTitle(attacker, spinningFaces(values, false, values.size()));
+                            showDiceTitle(attacker, spinningFaces(values, false, values.size(),
+                                    DiceRules.maxFace(hand.getType().name())), glyphBaseOf(hand));
                             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                                 if (attacker.isOnline()
                                         && newPhases.get(uuid) == DiceRules.Phase.ROLLING
@@ -506,6 +431,11 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 || variantOf(player.getInventory().getItem(event.getPreviousSlot())) == DiceRules.Variant.NEW) {
             resetNewChain(uuid);
         }
+        var previousHand = player.getInventory().getItem(event.getPreviousSlot());
+        if (previousHand != null && previousHand.getType() == Material.MACE
+                && variantOf(previousHand) == DiceRules.Variant.NEW) {
+            cleanupMace(uuid, true);
+        }
         if (newPhases.containsKey(uuid)) {
             if (variantOf(newHand) != DiceRules.Variant.NEW) {
                 cleanupNew(uuid);
@@ -543,12 +473,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 }
 
                 if (ticks <= 0) {
-                    int finalRoll;
-                    if (activeCheaters.containsKey(uuid)) {
-                        finalRoll = activeCheaters.remove(uuid);
-                    } else {
-                        finalRoll = ThreadLocalRandom.current().nextInt(1, 21);
-                    }
+                    int finalRoll = nextDiceValue(uuid, 20);
                     rollingTasks.remove(uuid);
                     this.cancel();
                     startWaitingForHitPhase(player, bossBar, finalRoll);
@@ -604,16 +529,16 @@ public class DiceRollListener implements Listener, CommandExecutor {
     }
 
     // ===== НОВЫЙ БРОСОК: кубики крутятся в титле (глифы шрифта f8resurs:dice), без текста =====
-    private void showDiceTitle(Player player, List<Integer> faces) {
+    private void showDiceTitle(Player player, List<Integer> faces, int glyphBase) {
         StringBuilder glyphs = new StringBuilder();
-        for (int face : faces) glyphs.append((char) (face == 0 ? 0xe215 : 0xe200 + face));
+        for (int face : faces) glyphs.append((char) (face == 0 ? 0xe215 : glyphBase + face));
         Component dice = Component.text(glyphs.toString()).font(Key.key("f8resurs", "dice"));
         player.showTitle(Title.title(dice, Component.empty(),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(400), Duration.ZERO)));
     }
 
     /** Лица для титла: выпавшие кубы разделены плюсиками, перед крутящимся кубом — тоже плюс. */
-    private List<Integer> spinningFaces(List<Integer> landed, boolean spinning, int totalDice) {
+    private List<Integer> spinningFaces(List<Integer> landed, boolean spinning, int totalDice, int maxFace) {
         List<Integer> faces = new ArrayList<>();
         for (int i = 0; i < landed.size(); i++) {
             if (i > 0) faces.add(0);
@@ -621,7 +546,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         }
         if (spinning) {
             if (!landed.isEmpty() && totalDice > 1) faces.add(0);
-            faces.add(ThreadLocalRandom.current().nextInt(1, 21));
+            faces.add(ThreadLocalRandom.current().nextInt(1, maxFace + 1));
         }
         return faces;
     }
@@ -650,16 +575,41 @@ public class DiceRollListener implements Listener, CommandExecutor {
         return isVanillaCrit(attacker);
     }
 
+    /** Следующее значение кости: очередь из /d20, иначе последнее из неё, иначе случайно (1..maxFace). */
+    private int nextDiceValue(UUID uuid, int maxFace) {
+        var queue = diceQueue.get(uuid);
+        Integer value = null;
+        if (queue != null && !queue.isEmpty()) {
+            value = queue.pollFirst();
+            lastDice.put(uuid, value);
+        } else {
+            value = lastDice.get(uuid);
+        }
+        if (value == null) return ThreadLocalRandom.current().nextInt(1, maxFace + 1);
+        return Math.min(value, maxFace);
+    }
+
+    /** База глифов шрифта по оружию: булава — свой ряд, топор — свой, остальные — общий. */
+    private int glyphBaseOf(ItemStack hand) {
+        String name = hand.getType().name();
+        if (name.equals("MACE")) return 0xe220;
+        if (name.endsWith("_AXE")) return 0xe230;
+        return 0xe200;
+    }
+
     private void startNewRoll(Player player, int diceCount) {
         UUID uuid = player.getUniqueId();
         cleanupNew(uuid);
         newNextDice.remove(uuid);
+        var held = player.getInventory().getItemInMainHand();
+        final int diceMax = held == null ? 20 : DiceRules.maxFace(held.getType().name());
+        final int glyphBase = held == null ? 0xe200 : glyphBaseOf(held);
         newPhases.put(uuid, DiceRules.Phase.ROLLING);
         List<Integer> landed = new ArrayList<>();
         newRollValues.put(uuid, landed);
         int dice = Math.max(1, diceCount);
         newRolledDice.put(uuid, dice);
-        showDiceTitle(player, spinningFaces(landed, true, dice));
+        showDiceTitle(player, spinningFaces(landed, true, dice, diceMax), glyphBase);
 
         BukkitTask task = new BukkitRunnable() {
             int spinTicks = NEW_ROLL_TICKS;
@@ -676,29 +626,27 @@ public class DiceRollListener implements Listener, CommandExecutor {
                 if (newPhases.get(uuid) == DiceRules.Phase.ROLLING) {
                     spinTicks -= 2;
                     if (spinTicks <= 0) {
-                        int raw = activeCheaters.containsKey(uuid)
-                                ? activeCheaters.remove(uuid)
-                                : ThreadLocalRandom.current().nextInt(1, 21);
+                        int raw = nextDiceValue(uuid, diceMax);
                         int luck = newLuck.getOrDefault(uuid, 0);
-                        int effective = DiceRules.effectiveRoll(raw, luck);
+                        int effective = DiceRules.effectiveRoll(raw, luck, diceMax);
                         landed.add(effective);
-                        if (effective == 20) {
+                        if (effective == diceMax) {
                             newLuck.remove(uuid);
                         } else if (DiceRules.luckGain(raw) > 0) {
                             newLuck.put(uuid, luck + DiceRules.luckGain(raw));
                         }
                         if (landed.size() >= dice) {
                             newPhases.put(uuid, DiceRules.Phase.READY);
-                            showDiceTitle(player, spinningFaces(landed, false, dice));
+                            showDiceTitle(player, spinningFaces(landed, false, dice, diceMax), glyphBase);
                             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
                         } else {
                             // Следующий куб комбо крутится сразу за предыдущим.
                             spinTicks = NEW_ROLL_TICKS;
-                            showDiceTitle(player, spinningFaces(landed, true, dice));
+                            showDiceTitle(player, spinningFaces(landed, true, dice, diceMax), glyphBase);
                         }
                         return;
                     }
-                    showDiceTitle(player, spinningFaces(landed, true, dice));
+                    showDiceTitle(player, spinningFaces(landed, true, dice, diceMax), glyphBase);
                     if (spinTicks % 4 == 0) {
                         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
                     }
@@ -711,7 +659,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     resetNewChain(uuid);
                     return;
                 }
-                showDiceTitle(player, spinningFaces(landed, false, dice));
+                showDiceTitle(player, spinningFaces(landed, false, dice, diceMax), glyphBase);
             }
         }.runTaskTimer(plugin, 2L, 2L);
         newTasks.put(uuid, task);
@@ -857,6 +805,100 @@ public class DiceRollListener implements Listener, CommandExecutor {
         attacker.getWorld().playSound(attacker.getLocation(), Sound.BLOCK_GLASS_BREAK, 0.6f, 1.5f);
         victim.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, victim.getLocation().add(0, 1, 0), 2, .1, .1, .1, 0);
         victim.getWorld().spawnParticle(Particle.LARGE_SMOKE, victim.getLocation().add(0, 1, 0), 85, .5, .6, .5, .03);
+    }
+
+    // ===== НОВЫЙ БРОСОК: булава — кубы от высоты падения (1–6), после удара в чат уходит сумма =====
+    private void tickMaceFall(Player player) {
+        var hand = player.getInventory().getItemInMainHand();
+        if (hand == null || hand.getType() != Material.MACE || variantOf(hand) != DiceRules.Variant.NEW) return;
+        UUID uuid = player.getUniqueId();
+        if (player.isOnGround()) {
+            maceFallAdded.remove(uuid);
+            return;
+        }
+        if (player.getFallDistance() <= 0) return;
+        int desired = Math.min(6, (int) (player.getFallDistance() / 3));
+        int added = maceFallAdded.getOrDefault(uuid, 0);
+        if (desired <= added) return;
+        maceFallAdded.put(uuid, desired);
+        int total = maceValues.getOrDefault(uuid, List.of()).size() + macePending.getOrDefault(uuid, 0);
+        int add = Math.min(desired - added, Math.max(0, 6 - total));
+        if (add <= 0) return;
+        macePending.merge(uuid, add, Integer::sum);
+        if (!maceTasks.containsKey(uuid)) startMaceSpin(player);
+    }
+
+    private void startMaceSpin(Player player) {
+        UUID uuid = player.getUniqueId();
+        List<Integer> landed = maceValues.computeIfAbsent(uuid, k -> new ArrayList<>());
+        newPhases.put(uuid, DiceRules.Phase.ROLLING);
+        showMaceTitle(player);
+        BukkitTask task = new BukkitRunnable() {
+            int spinTicks = NEW_ROLL_TICKS;
+
+            @Override
+            public void run() {
+                var hand = player.getInventory().getItemInMainHand();
+                if (!player.isOnline() || hand == null || hand.getType() != Material.MACE
+                        || variantOf(hand) != DiceRules.Variant.NEW) {
+                    cleanupMace(uuid, true);
+                    return;
+                }
+                int pending = macePending.getOrDefault(uuid, 0);
+                if (pending > 0) {
+                    newPhases.put(uuid, DiceRules.Phase.ROLLING);
+                    spinTicks -= 2;
+                    if (spinTicks <= 0) {
+                        landed.add(nextDiceValue(uuid, 6));
+                        macePending.put(uuid, pending - 1);
+                        spinTicks = NEW_ROLL_TICKS;
+                        if (pending - 1 == 0) {
+                            newPhases.remove(uuid);
+                            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                        }
+                    } else if (spinTicks % 4 == 0) {
+                        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
+                    }
+                    showMaceTitle(player);
+                    return;
+                }
+                newPhases.remove(uuid);
+                if (landed.isEmpty()) {
+                    cleanupMace(uuid, false);
+                    return;
+                }
+                showMaceTitle(player);
+            }
+        }.runTaskTimer(plugin, 2L, 2L);
+        maceTasks.put(uuid, task);
+    }
+
+    private void showMaceTitle(Player player) {
+        UUID uuid = player.getUniqueId();
+        List<Integer> landed = maceValues.getOrDefault(uuid, List.of());
+        int pending = macePending.getOrDefault(uuid, 0);
+        showDiceTitle(player, spinningFaces(landed, pending > 0, landed.size() + pending, 6), 0xe220);
+    }
+
+    /** Удар булавой тратит выпавшие кубы разом: атакующему в чат уходит только сумма, без текста. */
+    private void spendMace(Player attacker, UUID uuid) {
+        List<Integer> landed = maceValues.get(uuid);
+        if (landed == null || landed.isEmpty()) return;
+        int sum = 0;
+        for (int value : landed) sum += value;
+        landed.clear();
+        attacker.sendMessage(Integer.toString(sum));
+    }
+
+    private void cleanupMace(UUID uuid, boolean clearLanded) {
+        BukkitTask task = maceTasks.remove(uuid);
+        if (task != null) task.cancel();
+        newPhases.remove(uuid);
+        macePending.remove(uuid);
+        maceFallAdded.remove(uuid);
+        if (clearLanded) maceValues.remove(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null && player.isOnline()) player.clearTitle();
     }
 
     private void applyDiceEffects(Player attacker, EntityDamageByEntityEvent event, int roll) {
@@ -1018,8 +1060,9 @@ public class DiceRollListener implements Listener, CommandExecutor {
         cleanupNew(event.getPlayer().getUniqueId());
         attackReady.remove(event.getPlayer().getUniqueId());
         resetNewChain(event.getPlayer().getUniqueId());
-        activeCheaters.remove(event.getPlayer().getUniqueId());
-        cheatCooldowns.remove(event.getPlayer().getUniqueId());
+        diceQueue.remove(event.getPlayer().getUniqueId());
+        lastDice.remove(event.getPlayer().getUniqueId());
+        cleanupMace(event.getPlayer().getUniqueId(), true);
     }
 
     public void disable() {
@@ -1038,6 +1081,11 @@ public class DiceRollListener implements Listener, CommandExecutor {
             resetNewChain(uuid);
         }
         echoing.clear();
+        diceQueue.clear();
+        lastDice.clear();
+        for (UUID uuid : new ArrayList<>(maceTasks.keySet())) {
+            cleanupMace(uuid, false);
+        }
         activeCheaters.clear();
         cheatCooldowns.clear();
     }

@@ -241,7 +241,7 @@ public class F8Command implements CommandExecutor, Listener, org.bukkit.command.
         inventory.setItem(4, createMenuItem(
                 Material.BOOK,
                 "§6§lМеню плагина F8",
-                List.of("§7Категории ниже. Броски без меню: /d20 give|enchant"),
+                List.of("§7Категории ниже. /d20 <числа> — заданные кости"),
                 null));
 
         inventory.setItem(10, createMenuItem(

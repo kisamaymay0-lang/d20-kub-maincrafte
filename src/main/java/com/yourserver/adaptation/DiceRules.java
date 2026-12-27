@@ -73,19 +73,26 @@ final class DiceRules {
         return rawRoll <= 5 ? 1 : 0;
     }
 
-    /** Итоговое число с пулом удачи (пул не тратится, значение не выше 20). */
-    static int effectiveRoll(int rawRoll, int luck) {
-        return Math.clamp(rawRoll + luck, 1, 20);
+    /** Верхняя грань куба по оружию: булава 1–6, топор 1–12, всё остальное 1–20. */
+    static int maxFace(String materialName) {
+        if (materialName.equals("MACE")) return 6;
+        if (materialName.endsWith("_AXE")) return 12;
+        return 20;
+    }
+
+    /** Итоговое число с пулом удачи (пул не тратится, значение не выше грани оружия). */
+    static int effectiveRoll(int rawRoll, int luck, int maxFace) {
+        return Math.clamp(rawRoll + luck, 1, maxFace);
     }
 
     /**
      * Сколько кубов крутить в следующий раз после траты готового броска.
-     * Комбо только у меча и топора и без привычного лимита: 1 → 2 → 3 → … → 100 → снова 1.
+     * Комбо только у меча и топора, максимум 4 куба: 1 → 2 → 3 → 4 → снова 1.
      * Трата не-критом или любое попадание другим оружием цепочку не наращивает.
      */
     static int diceForNextRoll(int rolledDice, boolean spentByCrit, boolean critWeapon) {
         if (!critWeapon || !spentByCrit) return 1;
-        return rolledDice >= 100 ? 1 : rolledDice + 1;
+        return rolledDice >= 4 ? 1 : rolledDice + 1;
     }
 
     /** Задержка эхо-куба от траты: каждый следующий +0.4 секунды (второй +0.4, третий +0.8, …). */

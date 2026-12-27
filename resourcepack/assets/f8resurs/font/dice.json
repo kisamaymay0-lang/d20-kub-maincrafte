@@ -188,6 +188,168 @@
       "chars": [
         "\ue215"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue221"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_2.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue222"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_3.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue223"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_4.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue224"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_5.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue225"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/mace_6.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue226"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_1.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue231"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_2.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue232"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_3.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue233"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_4.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue234"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_5.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue235"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_6.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue236"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_7.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue237"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_8.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue238"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_9.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue239"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_10.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue23a"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_11.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue23b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/axe_12.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue23c"
+      ]
     }
   ]
 }

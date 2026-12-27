@@ -77,9 +77,15 @@ final class DiceRulesTest {
         assertEquals(0, DiceRules.luckGain(10));
         assertEquals(0, DiceRules.luckGain(11));
         assertEquals(0, DiceRules.luckGain(20));
-        assertEquals(5, DiceRules.effectiveRoll(3, 2));
-        assertEquals(20, DiceRules.effectiveRoll(19, 5));
-        assertEquals(1, DiceRules.effectiveRoll(1, 0));
+        assertEquals(5, DiceRules.effectiveRoll(3, 2, 20));
+        assertEquals(20, DiceRules.effectiveRoll(19, 5, 20));
+        assertEquals(1, DiceRules.effectiveRoll(1, 0, 20));
+        assertEquals(6, DiceRules.maxFace("MACE"));
+        assertEquals(12, DiceRules.maxFace("DIAMOND_AXE"));
+        assertEquals(20, DiceRules.maxFace("DIAMOND_SWORD"));
+        assertEquals(20, DiceRules.maxFace("TRIDENT"));
+        assertEquals(6, DiceRules.effectiveRoll(6, 3, 6));
+        assertEquals(12, DiceRules.effectiveRoll(11, 5, 12));
     }
 
     @Test
@@ -87,13 +93,12 @@ final class DiceRulesTest {
         assertEquals(2, DiceRules.diceForNextRoll(1, true, true));
         assertEquals(3, DiceRules.diceForNextRoll(2, true, true));
         assertEquals(4, DiceRules.diceForNextRoll(3, true, true));
-        assertEquals(100, DiceRules.diceForNextRoll(99, true, true));
-        assertEquals(1, DiceRules.diceForNextRoll(100, true, true), "после сотни кубов — снова один");
+        assertEquals(1, DiceRules.diceForNextRoll(4, true, true), "после четырёх кубов — снова один");
         assertEquals(1, DiceRules.diceForNextRoll(2, false, true));
         assertEquals(1, DiceRules.diceForNextRoll(1, true, false));
         assertEquals(0, DiceRules.echoDelayTicks(0));
         assertEquals(8, DiceRules.echoDelayTicks(1));
         assertEquals(16, DiceRules.echoDelayTicks(2));
-        assertEquals(792, DiceRules.echoDelayTicks(99));
+        assertEquals(24, DiceRules.echoDelayTicks(3));
     }
 }
