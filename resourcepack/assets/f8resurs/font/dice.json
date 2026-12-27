@@ -179,6 +179,15 @@
       "chars": [
         "\ue214"
       ]
+    },
+    {
+      "type": "bitmap",
+      "file": "f8resurs:gui/dice/dice_plus.png",
+      "height": 12,
+      "ascent": 12,
+      "chars": [
+        "\ue215"
+      ]
     }
   ]
 }

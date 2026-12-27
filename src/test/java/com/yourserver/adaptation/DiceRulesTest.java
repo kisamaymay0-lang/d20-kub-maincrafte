@@ -86,11 +86,14 @@ final class DiceRulesTest {
     void комбоКубыРастутТолькоУМечаИТопора() {
         assertEquals(2, DiceRules.diceForNextRoll(1, true, true));
         assertEquals(3, DiceRules.diceForNextRoll(2, true, true));
-        assertEquals(1, DiceRules.diceForNextRoll(3, true, true), "выше трёх никак");
+        assertEquals(4, DiceRules.diceForNextRoll(3, true, true));
+        assertEquals(100, DiceRules.diceForNextRoll(99, true, true));
+        assertEquals(1, DiceRules.diceForNextRoll(100, true, true), "после сотни кубов — снова один");
         assertEquals(1, DiceRules.diceForNextRoll(2, false, true));
         assertEquals(1, DiceRules.diceForNextRoll(1, true, false));
         assertEquals(0, DiceRules.echoDelayTicks(0));
         assertEquals(8, DiceRules.echoDelayTicks(1));
         assertEquals(16, DiceRules.echoDelayTicks(2));
+        assertEquals(792, DiceRules.echoDelayTicks(99));
     }
 }

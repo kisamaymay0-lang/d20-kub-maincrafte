@@ -80,18 +80,16 @@ final class DiceRules {
 
     /**
      * Сколько кубов крутить в следующий раз после траты готового броска.
-     * Комбо только у меча и топора: 1 → 2 → 3 → снова 1. Трата не-критом
-     * или любое попадание другим оружием цепочку не наращивает.
+     * Комбо только у меча и топора и без привычного лимита: 1 → 2 → 3 → … → 100 → снова 1.
+     * Трата не-критом или любое попадание другим оружием цепочку не наращивает.
      */
     static int diceForNextRoll(int rolledDice, boolean spentByCrit, boolean critWeapon) {
         if (!critWeapon || !spentByCrit) return 1;
-        return rolledDice >= 3 ? 1 : rolledDice + 1;
+        return rolledDice >= 100 ? 1 : rolledDice + 1;
     }
 
-    /** Задержка эхо-куба от траты: второй +0.4 секунды, третий +0.8 секунды. */
+    /** Задержка эхо-куба от траты: каждый следующий +0.4 секунды (второй +0.4, третий +0.8, …). */
     static long echoDelayTicks(int dieIndex) {
-        if (dieIndex <= 0) return 0;
-        if (dieIndex == 1) return 8;
-        return 16;
+        return 8L * Math.max(0, dieIndex);
     }
 }

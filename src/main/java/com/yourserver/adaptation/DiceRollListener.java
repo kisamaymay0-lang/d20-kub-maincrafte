@@ -460,7 +460,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                         if (lastEcho > 0) {
                             // Новые кубы лежат в буфере, пока прошлые эхо-кубы отыграют.
                             newPhases.put(uuid, DiceRules.Phase.ROLLING);
-                            showDiceTitle(attacker, values);
+                            showDiceTitle(attacker, spinningFaces(values, false, values.size()));
                             plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
                                 if (attacker.isOnline()
                                         && newPhases.get(uuid) == DiceRules.Phase.ROLLING
@@ -606,16 +606,23 @@ public class DiceRollListener implements Listener, CommandExecutor {
     // ===== НОВЫЙ БРОСОК: кубики крутятся в титле (глифы шрифта f8resurs:dice), без текста =====
     private void showDiceTitle(Player player, List<Integer> faces) {
         StringBuilder glyphs = new StringBuilder();
-        for (int face : faces) glyphs.append((char) (0xe200 + face));
+        for (int face : faces) glyphs.append((char) (face == 0 ? 0xe215 : 0xe200 + face));
         Component dice = Component.text(glyphs.toString()).font(Key.key("f8resurs", "dice"));
         player.showTitle(Title.title(dice, Component.empty(),
                 Title.Times.times(Duration.ZERO, Duration.ofMillis(400), Duration.ZERO)));
     }
 
-    private List<Integer> spinningFaces(List<Integer> landed, boolean spinning) {
-        if (!spinning) return landed;
-        List<Integer> faces = new ArrayList<>(landed);
-        faces.add(ThreadLocalRandom.current().nextInt(1, 21));
+    /** Лица для титла: выпавшие кубы разделены плюсиками, перед крутящимся кубом — тоже плюс. */
+    private List<Integer> spinningFaces(List<Integer> landed, boolean spinning, int totalDice) {
+        List<Integer> faces = new ArrayList<>();
+        for (int i = 0; i < landed.size(); i++) {
+            if (i > 0) faces.add(0);
+            faces.add(landed.get(i));
+        }
+        if (spinning) {
+            if (!landed.isEmpty() && totalDice > 1) faces.add(0);
+            faces.add(ThreadLocalRandom.current().nextInt(1, 21));
+        }
         return faces;
     }
 
@@ -652,7 +659,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
         newRollValues.put(uuid, landed);
         int dice = Math.max(1, diceCount);
         newRolledDice.put(uuid, dice);
-        showDiceTitle(player, spinningFaces(landed, true));
+        showDiceTitle(player, spinningFaces(landed, true, dice));
 
         BukkitTask task = new BukkitRunnable() {
             int spinTicks = NEW_ROLL_TICKS;
@@ -682,16 +689,16 @@ public class DiceRollListener implements Listener, CommandExecutor {
                         }
                         if (landed.size() >= dice) {
                             newPhases.put(uuid, DiceRules.Phase.READY);
-                            showDiceTitle(player, landed);
+                            showDiceTitle(player, spinningFaces(landed, false, dice));
                             player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
                         } else {
                             // Следующий куб комбо крутится сразу за предыдущим.
                             spinTicks = NEW_ROLL_TICKS;
-                            showDiceTitle(player, spinningFaces(landed, true));
+                            showDiceTitle(player, spinningFaces(landed, true, dice));
                         }
                         return;
                     }
-                    showDiceTitle(player, spinningFaces(landed, true));
+                    showDiceTitle(player, spinningFaces(landed, true, dice));
                     if (spinTicks % 4 == 0) {
                         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.3f, 1.5f);
                     }
@@ -704,7 +711,7 @@ public class DiceRollListener implements Listener, CommandExecutor {
                     resetNewChain(uuid);
                     return;
                 }
-                showDiceTitle(player, landed);
+                showDiceTitle(player, spinningFaces(landed, false, dice));
             }
         }.runTaskTimer(plugin, 2L, 2L);
         newTasks.put(uuid, task);
